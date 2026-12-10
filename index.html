@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e40af" />
+  <title>ASAHIN - Try Out & Simulasi Ujian</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- HEADER TOP BAR -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="logo-badge">A</span>
+        <div>
+          <h1>ASAHIN</h1>
+          <small id="header-subtitle">Asah Kemampuan & Try Out</small>
+        </div>
+      </div>
+      <div id="timer-box" class="timer-pill hidden">⏱ <span id="timer-display">00:00</span></div>
+    </header>
+
+    <!-- AUTH VIEW (LOGIN / REGISTER) -->
+    <main id="view-auth" class="container">
+      <div class="hero-card">
+        <h2>Siap Tembus Ujian Impian?</h2>
+        <p>Latihan soal terukur untuk SD, SMP, SLTA, hingga CPNS & Sekolah Kedinasan.</p>
+      </div>
+
+      <div class="card">
+        <div class="tab-switch">
+          <button id="tab-login" class="active" onclick="switchAuthTab('login')">Masuk</button>
+          <button id="tab-register" onclick="switchAuthTab('register')">Daftar Baru</button>
+        </div>
+
+        <form id="form-auth" onsubmit="handleAuth(event)">
+          <div id="field-nama" class="form-group hidden">
+            <label>Nama Lengkap</label>
+            <input type="text" id="auth-nama" placeholder="Contoh: Budi Santoso" />
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="auth-email" required placeholder="nama@email.com" />
+          </div>
+          <div class="form-group">
+            <label>Kata Sandi</label>
+            <input type="password" id="auth-password" required placeholder="Minimal 6 karakter" />
+          </div>
+          <div id="field-jenjang" class="form-group hidden">
+            <label>Target Utama</label>
+            <select id="auth-jenjang">
+              <option value="SD">Pelajar SD</option>
+              <option value="SMP">Pelajar SMP</option>
+              <option value="SLTA" selected>Pelajar SLTA / UTBK</option>
+              <option value="CPNS & Kedinasan">Umum (CPNS / Kedinasan)</option>
+            </select>
+          </div>
+          <button type="submit" id="btn-auth-submit" class="btn-primary">Masuk Sekarang</button>
+        </form>
+      </div>
+    </main>
+
+    <!-- HOME & CONFIG TRY OUT VIEW -->
+    <main id="view-home" class="container hidden">
+      <div class="welcome-banner">
+        <div>
+          <span class="badge-target" id="user-target-badge">SLTA</span>
+          <h3>Halo, <span id="user-name-display">Peserta</span>!</h3>
+          <p>Atur paket latihanmu di bawah ini.</p>
+        </div>
+      </div>
+
+      <!-- RINGKASAN CEPAT -->
+      <div class="score-grid">
+        <div class="score-card blue">
+          <span>Skor Harian</span>
+          <strong id="home-skor-harian">0</strong>
+          <small id="home-sesi-harian">0 sesi hari ini</small>
+        </div>
+        <div class="score-card emerald">
+          <span>Skor Mingguan</span>
+          <strong id="home-skor-mingguan">0</strong>
+          <small id="home-sesi-mingguan">0 sesi pekan ini</small>
+        </div>
+      </div>
+
+      <!-- PENGATURAN TRY OUT -->
+      <section class="card">
+        <h4 class="section-title">Mulai Try Out Baru</h4>
+
+        <div class="form-group">
+          <label>1. Pilih Jenjang / Kategori</label>
+          <select id="cfg-jenjang" onchange="updateMapelOptions()">
+            <option value="SD">SD (Sekolah Dasar)</option>
+            <option value="SMP">SMP (Sekolah Menengah Pertama)</option>
+            <option value="SLTA">SLTA (SMA / SMK / UTBK)</option>
+            <option value="CPNS & Kedinasan">CPNS & Sekolah Kedinasan</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>2. Mata Pelajaran / Subtes</label>
+          <select id="cfg-mapel"></select>
+        </div>
+
+        <div class="form-group">
+          <label>3. Tingkat Kesulitan</label>
+          <div class="chip-group" id="chip-tingkat">
+            <button type="button" class="chip" data-val="Mudah">Mudah</button>
+            <button type="button" class="chip" data-val="Sedang">Sedang</button>
+            <button type="button" class="chip" data-val="Sulit">Sulit</button>
+            <button type="button" class="chip active" data-val="Campuran">Campuran</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>4. Jumlah Soal</label>
+          <div class="chip-group" id="chip-jumlah">
+            <button type="button" class="chip active" data-val="10">10</button>
+            <button type="button" class="chip" data-val="30">30</button>
+            <button type="button" class="chip" data-val="50">50</button>
+            <button type="button" class="chip" data-val="70">70</button>
+            <button type="button" class="chip" data-val="100">100</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>5. Batas Waktu Ujian (Menit)</label>
+          <input type="number" id="cfg-waktu" min="1" max="240" value="15" />
+          <small class="hint">Otomatis disesuaikan dengan jumlah soal, dapat diubah manual.</small>
+        </div>
+
+        <button class="btn-primary" onclick="startTryOut()">Mulai Kerjakan Try Out</button>
+      </section>
+    </main>
+
+    <!-- EXAM RUNNER VIEW -->
+    <main id="view-exam" class="container hidden">
+      <div class="exam-meta">
+        <span id="exam-progress-text">Soal 1 / 10</span>
+        <span id="exam-level-badge" class="pill-level">Sedang</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div id="exam-progress-bar" class="progress-bar-fill" style="width: 10%"></div>
+      </div>
+
+      <div class="card question-card">
+        <p id="question-text" class="question-body">Memuat soal...</p>
+        <div id="options-container" class="options-list"></div>
+      </div>
+
+      <!-- NAVIGASI NOMOR SOAL -->
+      <div class="card">
+        <small class="nav-label">Navigasi Nomor Soal:</small>
+        <div id="question-nav-grid" class="nav-grid"></div>
+      </div>
+
+      <div class="exam-footer-actions">
+        <button class="btn-secondary" onclick="prevQuestion()">Sebelumnya</button>
+        <button id="btn-next-q" class="btn-primary" onclick="nextQuestion()">Berikutnya</button>
+      </div>
+    </main>
+
+    <!-- RESULT & PEMBAHASAN VIEW -->
+    <main id="view-result" class="container hidden">
+      <div class="card result-hero">
+        <span class="badge-target">Hasil Try Out</span>
+        <h2 id="res-skor">0</h2>
+        <p id="res-summary">Benar 0 dari 10 soal</p>
+        <button class="btn-primary" onclick="navigate('home')">Kembali ke Beranda</button>
+      </div>
+      <h4 class="section-title">Pembahasan & Evaluasi Jawaban</h4>
+      <div id="review-list"></div>
+    </main>
+
+    <!-- STATISTIK & KEMAJUAN VIEW -->
+    <main id="view-stats" class="container hidden">
+      <h3 class="section-title">Statistik & Kemajuan Belajar</h3>
+      <div class="score-grid">
+        <div class="score-card blue">
+          <span>Rata-rata Harian</span>
+          <strong id="stat-harian">0</strong>
+        </div>
+        <div class="score-card emerald">
+          <span>Rata-rata Mingguan</span>
+          <strong id="stat-mingguan">0</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4 class="section-title">Kemajuan Penguasaan Materi</h4>
+        <div id="progress-mapel-list">
+          <p class="muted">Belum ada data latihan.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4 class="section-title">Riwayat Try Out Terakhir</h4>
+        <div id="history-list">
+          <p class="muted">Belum ada riwayat ujian.</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- BOTTOM NAVIGATION BAR -->
+    <nav id="bottom-nav" class="bottom-nav hidden">
+      <button id="nav-home" class="active" onclick="navigate('home')">
+        <span>🏠</span>
+        <small>Beranda</small>
+      </button>
+      <button id="nav-stats" onclick="navigate('stats')">
+        <span>📊</span>
+        <small>Kemajuan</small>
+      </button>
+      <button onclick="logoutUser()">
+        <span>🚪</span>
+        <small>Keluar</small>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
