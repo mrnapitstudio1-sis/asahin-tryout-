@@ -1,4 +1,4 @@
-// GANTI URL DI BAWAH DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
+// URL WEB APP GOOGLE APPS SCRIPT AKTIF
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwqIdnFJil0oAMtzfJLw_MyuzvXjnVinEt_B8FSaOhjq1e-PYRPFTdJa0yWyQAkP77lbg/exec";
 
 const KURIKULUM = {
@@ -15,10 +15,22 @@ const LABEL_PROGRAM = {
   "CPNS & Kedinasan": "Umum - CPNS & Kedinasan (BankSoalCPNS)"
 };
 
+const PROVINSI_INDONESIA = [
+  "Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Kepulauan Riau",
+  "Jambi", "Sumatera Selatan", "Kepulauan Bangka Belitung", "Bengkulu", "Lampung",
+  "DKI Jakarta", "Jawa Barat", "Banten", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur",
+  "Bali", "Nusa Tenggara Barat", "Nusa Tenggara Timur",
+  "Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan", "Kalimantan Timur", "Kalimantan Utara",
+  "Sulawesi Utara", "Gorontalo", "Sulawesi Tengah", "Sulawesi Barat", "Sulawesi Selatan", "Sulawesi Tenggara",
+  "Maluku", "Maluku Utara", "Papua", "Papua Barat", "Papua Selatan", "Papua Tengah", "Papua Pegunungan", "Papua Barat Daya"
+];
+
 let authMode = "login";
 let currentUser = JSON.parse(localStorage.getItem("asahin_user") || "null");
 let selectedTingkat = "Campuran";
 let selectedJumlah = 10;
+let selectedRankScope = "kota";
+let selectedRankPeriod = "semua";
 
 // State Ujian Aktif
 let examQuestions = [];
@@ -30,7 +42,9 @@ let totalDurationSeconds = 0;
 
 // INISIALISASI APLIKASI
 document.addEventListener("DOMContentLoaded", () => {
+  populateProvinsiSelects();
   setupChips();
+  setupRankFilters();
 
   if (currentUser && currentUser.jenjang_target) {
     initLoggedInUI();
@@ -39,11 +53,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-function showView(viewName) {
-  ["auth", "home", "exam", "result", "stats"].forEach(v => {
-    document.getElementById(`view-${v}`).classList.add("hidden");
+function populateProvinsiSelects() {
+  ["auth-provinsi", "edit-provinsi"].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = `<option value="">-- Pilih Provinsi --</option>` +
+      PROVINSI_INDONESIA.map(p => `<option value="${p}">${p}</option>`).join("");
   });
-  document.getElementById(`view-${viewName}`).classList.remove("hidden");
+}
+
+function showView(viewName) {
+  ["auth", "home", "exam", "result", "stats", "rank"].forEach(v => {
+    const el = document.getElementById(`view-${v}`);
+    if (el) el.classList.add("hidden");
+  });
+  const activeEl = document.getElementById(`view-${viewName}`);
+  if (activeEl) activeEl.classList.remove("hidden");
 
   const bottomNav = document.getElementById("bottom-nav");
   const timerBox = document.getElementById("timer-box");
@@ -67,6 +92,7 @@ function navigate(target) {
   if (navBtn) navBtn.classList.add("active");
   showView(target);
   if (target === "home" || target === "stats") loadDashboardStats();
+  if (target === "rank") loadLeaderboard();
 }
 
 // AUTENTIKASI
@@ -75,7 +101,7 @@ function switchAuthTab(mode) {
   document.getElementById("tab-login").classList.toggle("active", mode === "login");
   document.getElementById("tab-register").classList.toggle("active", mode === "register");
   document.getElementById("field-nama").classList.toggle("hidden", mode === "login");
-  document.getElementById("field-jenjang").classList.toggle("hidden", mode === "login");
+  document.getElementById("register-extra-fields").classList.toggle("hidden", mode === "login");
   document.getElementById("btn-auth-submit").textContent = mode === "login" ? "Masuk Sekarang" : "Daftar & Kunci Jenjang";
 }
 
@@ -85,10 +111,23 @@ async function handleAuth(e) {
   const password = document.getElementById("auth-password").value.trim();
   const nama = document.getElementById("auth-nama").value.trim();
   const jenjang_target = document.getElementById("auth-jenjang").value;
+  const provinsi = document.getElementById("auth-provinsi").value;
+  const kabupaten = document.getElementById("auth-kabupaten").value.trim() || "-";
+  const kota = document.getElementById("auth-kota").value.trim();
 
-  if (authMode === "register" && !nama) {
-    alert("Nama lengkap wajib diisi saat mendaftar.");
-    return;
+  if (authMode === "register") {
+    if (!nama) {
+      alert("Nama lengkap wajib diisi saat mendaftar.");
+      return;
+    }
+    if (!provinsi) {
+      alert("Silakan pilih Provinsi domisili Anda.");
+      return;
+    }
+    if (!kota) {
+      alert("Silakan isi nama Kota / Kecamatan domisili Anda.");
+      return;
+    }
   }
 
   const btn = document.getElementById("btn-auth-submit");
@@ -98,7 +137,7 @@ async function handleAuth(e) {
   try {
     const payload = authMode === "login"
       ? { action: "login", email, password }
-      : { action: "register", nama, email, password, jenjang_target };
+      : { action: "register", nama, email, password, jenjang_target, provinsi, kabupaten, kota };
 
     const res = await callGAS(payload);
     if (res.status === "success") {
@@ -122,6 +161,18 @@ function initLoggedInUI() {
   document.getElementById("user-target-badge").textContent = jenjangUser;
   document.getElementById("locked-jenjang-label").textContent = LABEL_PROGRAM[jenjangUser] || jenjangUser;
   document.getElementById("header-subtitle").textContent = `Program ${jenjangUser}`;
+
+  const descEl = document.getElementById("user-program-desc");
+  if (descEl) {
+    const locParts = [
+      currentUser.kota,
+      currentUser.kabupaten && currentUser.kabupaten !== "-" ? currentUser.kabupaten : "",
+      currentUser.provinsi
+    ].filter(Boolean);
+    descEl.textContent = locParts.length > 0
+      ? `📍 Wilayah: ${locParts.join(", ")}`
+      : "Atur wilayahmu di menu Peringkat untuk mulai bersaing!";
+  }
 
   // Muat hanya mata pelajaran sesuai jenjang akun user
   const mapelSelect = document.getElementById("cfg-mapel");
@@ -380,6 +431,150 @@ async function loadDashboardStats() {
       </div>
     `).join("");
   }
+}
+
+// EDITOR WILAYAH & PAPAN PERINGKAT (LEADERBOARD)
+function toggleRegionEditor() {
+  const card = document.getElementById("region-editor-card");
+  card.classList.toggle("hidden");
+  if (!card.classList.contains("hidden") && currentUser) {
+    document.getElementById("edit-provinsi").value = currentUser.provinsi || "";
+    document.getElementById("edit-kabupaten").value = currentUser.kabupaten || "";
+    document.getElementById("edit-kota").value = currentUser.kota || "";
+  }
+}
+
+async function saveUserRegion() {
+  const provinsi = document.getElementById("edit-provinsi").value;
+  const kabupaten = document.getElementById("edit-kabupaten").value.trim() || "-";
+  const kota = document.getElementById("edit-kota").value.trim();
+
+  if (!provinsi || !kota) {
+    alert("Provinsi dan Kota/Kecamatan wajib diisi.");
+    return;
+  }
+
+  const res = await callGAS({
+    action: "updateRegion",
+    user_id: currentUser.user_id,
+    provinsi,
+    kabupaten,
+    kota
+  });
+
+  if (res.status === "success") {
+    currentUser.provinsi = provinsi;
+    currentUser.kabupaten = kabupaten;
+    currentUser.kota = kota;
+    localStorage.setItem("asahin_user", JSON.stringify(currentUser));
+    document.getElementById("region-editor-card").classList.add("hidden");
+
+    const descEl = document.getElementById("user-program-desc");
+    if (descEl) {
+      const locParts = [kota, kabupaten !== "-" ? kabupaten : "", provinsi].filter(Boolean);
+      descEl.textContent = `📍 Wilayah: ${locParts.join(", ")}`;
+    }
+
+    loadLeaderboard();
+  } else {
+    alert(res.message || "Gagal memperbarui wilayah.");
+  }
+}
+
+function setupRankFilters() {
+  document.querySelectorAll("#rank-scope-chips .chip").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#rank-scope-chips .chip").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedRankScope = btn.dataset.scope;
+      loadLeaderboard();
+    });
+  });
+}
+
+function setRankPeriod(period) {
+  selectedRankPeriod = period;
+  document.getElementById("rank-period-all").classList.toggle("active", period === "semua");
+  document.getElementById("rank-period-week").classList.toggle("active", period === "mingguan");
+  loadLeaderboard();
+}
+
+async function loadLeaderboard() {
+  if (!currentUser) return;
+
+  const locParts = [
+    currentUser.kota,
+    currentUser.kabupaten && currentUser.kabupaten !== "-" ? currentUser.kabupaten : "",
+    currentUser.provinsi
+  ].filter(Boolean);
+
+  document.getElementById("rank-jenjang-badge").textContent = currentUser.jenjang_target;
+  document.getElementById("rank-user-location").textContent = locParts.length > 0
+    ? `📍 ${locParts.join(", ")}`
+    : "📍 Wilayah belum diatur (klik Ubah Wilayah)";
+
+  const listEl = document.getElementById("leaderboard-list");
+  listEl.innerHTML = `<p class="muted">Menghitung peringkat wilayah...</p>`;
+
+  const res = await callGAS({
+    action: "getLeaderboard",
+    user_id: currentUser.user_id,
+    scope: selectedRankScope,
+    period: selectedRankPeriod
+  });
+
+  if (res.status !== "success") {
+    listEl.innerHTML = `<p class="muted">${res.message || "Gagal memuat peringkat."}</p>`;
+    return;
+  }
+
+  document.getElementById("rank-region-title").textContent = res.region_title;
+  document.getElementById("rank-total-users").textContent = `${res.total_peserta} peserta aktif`;
+
+  if (res.my_rank) {
+    document.getElementById("my-rank-number").textContent = `#${res.my_rank.rank}`;
+    document.getElementById("my-rank-score").textContent = res.my_rank.avgSkor;
+    document.getElementById("my-rank-sessions").textContent = `${res.my_rank.sesi}x`;
+  } else {
+    document.getElementById("my-rank-number").textContent = "#-";
+    document.getElementById("my-rank-score").textContent = "0";
+    document.getElementById("my-rank-sessions").textContent = "0x";
+  }
+
+  if (res.leaderboard.length === 0) {
+    listEl.innerHTML = `<p class="muted">Belum ada peserta yang menyelesaikan Try Out di cakupan wilayah ini.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = res.leaderboard.map((item, idx) => {
+    const pos = idx + 1;
+    const isMe = item.user_id === currentUser.user_id;
+    let medalClass = "";
+    let medalText = pos;
+    if (pos === 1) { medalClass = "top-1"; medalText = "🥇"; }
+    else if (pos === 2) { medalClass = "top-2"; medalText = "🥈"; }
+    else if (pos === 3) { medalClass = "top-3"; medalText = "🥉"; }
+
+    const subLoc = [
+      item.kota,
+      item.kabupaten && item.kabupaten !== "-" ? item.kabupaten : "",
+      item.provinsi
+    ].filter(Boolean).join(" • ");
+
+    return `
+      <div class="rank-row ${isMe ? "is-me" : ""}">
+        <div class="rank-medal ${medalClass}">${medalText}</div>
+        <div class="rank-info">
+          <strong>${item.nama} ${isMe ? "(Kamu)" : ""}</strong>
+          <small>${subLoc || "Wilayah belum diisi"}</small>
+        </div>
+        <div class="rank-score-box">
+          <strong>${item.avgSkor}</strong>
+          <small>${item.sesi} try out</small>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
 async function callGAS(payload) {
