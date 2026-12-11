@@ -323,3 +323,22 @@ body {
 }
 .bottom-nav button small { font-size: 0.72rem; font-weight: 600; }
 .bottom-nav button.active { color: var(--primary); }
+.locked-jenjang-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.locked-jenjang-box small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.locked-jenjang-box strong {
+  color: var(--primary);
+  font-size: 0.9rem;
+}
