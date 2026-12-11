@@ -22,11 +22,11 @@
       <div id="timer-box" class="timer-pill hidden">⏱ <span id="timer-display">00:00</span></div>
     </header>
 
-    <!-- AUTH VIEW (LOGIN / REGISTER) -->
+    <!-- AUTH VIEW (LOGIN / REGISTER DENGAN WILAYAH) -->
     <main id="view-auth" class="container">
       <div class="hero-card">
         <h2>Siap Tembus Ujian Impian?</h2>
-        <p>Latihan soal terukur untuk SD, SMP, SLTA, hingga CPNS & Sekolah Kedinasan.</p>
+        <p>Asah kemampuanmu dan bersaing di peringkat wilayahmu mulai dari tingkat Kota hingga Nasional.</p>
       </div>
 
       <div class="card">
@@ -48,17 +48,110 @@
             <label>Kata Sandi</label>
             <input type="password" id="auth-password" required placeholder="Minimal 6 karakter" />
           </div>
-          <div id="field-jenjang" class="form-group hidden">
-            <label>Target Utama</label>
-            <select id="auth-jenjang">
-              <option value="SD">Pelajar SD</option>
-              <option value="SMP">Pelajar SMP</option>
-              <option value="SLTA" selected>Pelajar SLTA / UTBK</option>
-              <option value="CPNS & Kedinasan">Umum (CPNS / Kedinasan)</option>
-            </select>
+
+          <div id="register-extra-fields" class="hidden">
+            <div class="form-group">
+              <label>Target Program Ujian</label>
+              <select id="auth-jenjang">
+                <option value="SD">Pelajar SD</option>
+                <option value="SMP">Pelajar SMP</option>
+                <option value="SLTA" selected>Pelajar SLTA / UTBK</option>
+                <option value="CPNS & Kedinasan">Umum (CPNS / Kedinasan)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Provinsi</label>
+              <select id="auth-provinsi"></select>
+            </div>
+
+            <div class="form-group">
+              <label>Kabupaten <small class="muted">(Isi "-" jika tinggal di Kota Administratif)</small></label>
+              <input type="text" id="auth-kabupaten" placeholder="Contoh: Kabupaten Humbang Hasundutan" />
+            </div>
+
+            <div class="form-group">
+              <label>Kota / Kecamatan Domisili</label>
+              <input type="text" id="auth-kota" placeholder="Contoh: Doloksanggul atau Kota Medan" />
+            </div>
           </div>
+
           <button type="submit" id="btn-auth-submit" class="btn-primary">Masuk Sekarang</button>
         </form>
+      </div>
+    </main>
+    <!-- RANKING / LEADERBOARD WILAYAH VIEW -->
+    <main id="view-rank" class="container hidden">
+      <div class="rank-banner">
+        <div class="rank-banner-top">
+          <div>
+            <span class="badge-target" id="rank-jenjang-badge">JENJANG</span>
+            <h3 id="rank-region-title">Peringkat Wilayah</h3>
+            <small id="rank-user-location">📍 Lokasi belum diatur</small>
+          </div>
+          <button class="btn-edit-loc" onclick="toggleRegionEditor()">✏️ Ubah Wilayah</button>
+        </div>
+
+        <div class="my-rank-strip">
+          <div>
+            <span>Peringkatmu</span>
+            <strong id="my-rank-number">#-</strong>
+          </div>
+          <div>
+            <span>Rata-rata Skor</span>
+            <strong id="my-rank-score">0</strong>
+          </div>
+          <div>
+            <span>Total Try Out</span>
+            <strong id="my-rank-sessions">0x</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- EDITOR WILAYAH (UNTUK LENGKAPI / UBAH DATA WILAYAH) -->
+      <div id="region-editor-card" class="card hidden">
+        <h4 class="section-title">Atur Domisili Wilayahmu</h4>
+        <div class="form-group">
+          <label>Provinsi</label>
+          <select id="edit-provinsi"></select>
+        </div>
+        <div class="form-group">
+          <label>Kabupaten <small class="muted">(Isi "-" jika Kota Administratif)</small></label>
+          <input type="text" id="edit-kabupaten" placeholder="Contoh: Kabupaten Humbang Hasundutan" />
+        </div>
+        <div class="form-group">
+          <label>Kota / Kecamatan</label>
+          <input type="text" id="edit-kota" placeholder="Contoh: Doloksanggul" />
+        </div>
+        <div class="exam-footer-actions">
+          <button type="button" class="btn-secondary" onclick="toggleRegionEditor()">Batal</button>
+          <button type="button" class="btn-primary" onclick="saveUserRegion()">Simpan Wilayah</button>
+        </div>
+      </div>
+
+      <!-- FILTER CAKUPAN WILAYAH -->
+      <div class="chip-group" id="rank-scope-chips" style="margin-bottom: 10px;">
+        <button type="button" class="chip active" data-scope="kota">Kota</button>
+        <button type="button" class="chip" data-scope="kabupaten">Kabupaten</button>
+        <button type="button" class="chip" data-scope="provinsi">Provinsi</button>
+        <button type="button" class="chip" data-scope="nasional">Nasional</button>
+      </div>
+
+      <!-- FILTER PERIODE -->
+      <div class="tab-switch" style="margin-bottom: 12px;">
+        <button id="rank-period-all" class="active" onclick="setRankPeriod('semua')">Semua Waktu</button>
+        <button id="rank-period-week" onclick="setRankPeriod('mingguan')">7 Hari Terakhir</button>
+      </div>
+
+      <!-- DAFTAR PAPAN PERINGKAT -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h4 class="section-title" style="margin:0;">Top 20 Peserta Terbaik</h4>
+          <small class="muted" id="rank-total-users">0 peserta</small>
+        </div>
+        <div id="leaderboard-list">
+          <p class="muted">Memuat papan peringkat...</p>
+        </div>
       </div>
     </main>
 
@@ -262,11 +355,15 @@
       </div>
     </main>
 
-    <!-- BOTTOM NAVIGATION BAR -->
+   <!-- BOTTOM NAVIGATION BAR (4 MENU) -->
     <nav id="bottom-nav" class="bottom-nav hidden">
       <button id="nav-home" class="active" onclick="navigate('home')">
         <span>🏠</span>
         <small>Beranda</small>
+      </button>
+      <button id="nav-rank" onclick="navigate('rank')">
+        <span>🏆</span>
+        <small>Peringkat</small>
       </button>
       <button id="nav-stats" onclick="navigate('stats')">
         <span>📊</span>
