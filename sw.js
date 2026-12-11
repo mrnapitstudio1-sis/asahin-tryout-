@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   "./style.css",
   "./app.js",
   "./manifest.json",
+  "./tentang.html",
   "./privacy-policy.html"
 ];
 
