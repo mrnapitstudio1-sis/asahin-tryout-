@@ -80,6 +80,76 @@
         </form>
       </div>
     </main>
+
+    <!-- HOME & CONFIG TRY OUT VIEW (SPESIFIK SESUAI JENJANG USER) -->
+    <main id="view-home" class="container hidden">
+      <div class="welcome-banner">
+        <div>
+          <span class="badge-target" id="user-target-badge">JENJANG</span>
+          <h3>Halo, <span id="user-name-display">Peserta</span>!</h3>
+          <p id="user-program-desc">Fokus latihan terarah sesuai jenjang belajarmu.</p>
+        </div>
+      </div>
+
+      <!-- RINGKASAN CEPAT -->
+      <div class="score-grid">
+        <div class="score-card blue">
+          <span>Skor Harian</span>
+          <strong id="home-skor-harian">0</strong>
+          <small id="home-sesi-harian">0 sesi hari ini</small>
+        </div>
+        <div class="score-card emerald">
+          <span>Skor Mingguan</span>
+          <strong id="home-skor-mingguan">0</strong>
+          <small id="home-sesi-mingguan">0 sesi pekan ini</small>
+        </div>
+      </div>
+
+      <!-- PENGATURAN TRY OUT -->
+      <section class="card">
+        <h4 class="section-title">Mulai Try Out Baru</h4>
+
+        <div class="locked-jenjang-box">
+          <small>Program Ujian Terdaftar:</small>
+          <strong id="locked-jenjang-label">Pelajar SD</strong>
+        </div>
+
+        <div class="form-group">
+          <label>1. Pilih Mata Pelajaran / Subtes</label>
+          <select id="cfg-mapel"></select>
+        </div>
+
+        <div class="form-group">
+          <label>2. Tingkat Kesulitan</label>
+          <div class="chip-group" id="chip-tingkat">
+            <button type="button" class="chip" data-val="Mudah">Mudah</button>
+            <button type="button" class="chip" data-val="Sedang">Sedang</button>
+            <button type="button" class="chip" data-val="Sulit">Sulit</button>
+            <button type="button" class="chip active" data-val="Campuran">Campuran</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>3. Jumlah Soal</label>
+          <div class="chip-group" id="chip-jumlah">
+            <button type="button" class="chip active" data-val="10">10</button>
+            <button type="button" class="chip" data-val="30">30</button>
+            <button type="button" class="chip" data-val="50">50</button>
+            <button type="button" class="chip" data-val="70">70</button>
+            <button type="button" class="chip" data-val="100">100</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>4. Batas Waktu Ujian (Menit)</label>
+          <input type="number" id="cfg-waktu" min="1" max="240" value="15" />
+          <small class="hint">Otomatis disesuaikan dengan jumlah soal, dapat diubah manual.</small>
+        </div>
+
+        <button class="btn-primary" onclick="startTryOut()">Mulai Kerjakan Try Out</button>
+      </section>
+    </main>
+
     <!-- RANKING / LEADERBOARD WILAYAH VIEW -->
     <main id="view-rank" class="container hidden">
       <div class="rank-banner">
@@ -155,138 +225,6 @@
       </div>
     </main>
 
-    <!-- HOME & CONFIG TRY OUT VIEW (SPESIFIK SESUAI JENJANG USER) -->
-    <main id="view-home" class="container hidden">
-      <div class="welcome-banner">
-        <div>
-          <span class="badge-target" id="user-target-badge">JENJANG</span>
-          <h3>Halo, <span id="user-name-display">Peserta</span>!</h3>
-          <p id="user-program-desc">Fokus latihan terarah sesuai jenjang belajarmu.</p>
-        </div>
-      </div>
-
-      <!-- RINGKASAN CEPAT -->
-      <div class="score-grid">
-        <div class="score-card blue">
-          <span>Skor Harian</span>
-          <strong id="home-skor-harian">0</strong>
-          <small id="home-sesi-harian">0 sesi hari ini</small>
-        </div>
-        <div class="score-card emerald">
-          <span>Skor Mingguan</span>
-          <strong id="home-skor-mingguan">0</strong>
-          <small id="home-sesi-mingguan">0 sesi pekan ini</small>
-        </div>
-      </div>
-
-      <!-- PENGATURAN TRY OUT -->
-      <section class="card">
-        <h4 class="section-title">Mulai Try Out Baru</h4>
-
-        <div class="locked-jenjang-box">
-          <small>Program Ujian Terdaftar:</small>
-          <strong id="locked-jenjang-label">Pelajar SD</strong>
-        </div>
-
-        <div class="form-group">
-          <label>1. Pilih Mata Pelajaran / Subtes</label>
-          <select id="cfg-mapel"></select>
-        </div>
-
-        <div class="form-group">
-          <label>2. Tingkat Kesulitan</label>
-          <div class="chip-group" id="chip-tingkat">
-            <button type="button" class="chip" data-val="Mudah">Mudah</button>
-            <button type="button" class="chip" data-val="Sedang">Sedang</button>
-            <button type="button" class="chip" data-val="Sulit">Sulit</button>
-            <button type="button" class="chip active" data-val="Campuran">Campuran</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>3. Jumlah Soal</label>
-          <div class="chip-group" id="chip-jumlah">
-            <button type="button" class="chip active" data-val="10">10</button>
-            <button type="button" class="chip" data-val="30">30</button>
-            <button type="button" class="chip" data-val="50">50</button>
-            <button type="button" class="chip" data-val="70">70</button>
-            <button type="button" class="chip" data-val="100">100</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>4. Batas Waktu Ujian (Menit)</label>
-          <input type="number" id="cfg-waktu" min="1" max="240" value="15" />
-          <small class="hint">Otomatis disesuaikan dengan jumlah soal, dapat diubah manual.</small>
-        </div>
-
-        <button class="btn-primary" onclick="startTryOut()">Mulai Kerjakan Try Out</button>
-      </section>
-    </main>
-      <!-- RINGKASAN CEPAT -->
-      <div class="score-grid">
-        <div class="score-card blue">
-          <span>Skor Harian</span>
-          <strong id="home-skor-harian">0</strong>
-          <small id="home-sesi-harian">0 sesi hari ini</small>
-        </div>
-        <div class="score-card emerald">
-          <span>Skor Mingguan</span>
-          <strong id="home-skor-mingguan">0</strong>
-          <small id="home-sesi-mingguan">0 sesi pekan ini</small>
-        </div>
-      </div>
-
-      <!-- PENGATURAN TRY OUT -->
-      <section class="card">
-        <h4 class="section-title">Mulai Try Out Baru</h4>
-
-        <div class="form-group">
-          <label>1. Pilih Jenjang / Kategori</label>
-          <select id="cfg-jenjang" onchange="updateMapelOptions()">
-            <option value="SD">SD (Sekolah Dasar)</option>
-            <option value="SMP">SMP (Sekolah Menengah Pertama)</option>
-            <option value="SLTA">SLTA (SMA / SMK / UTBK)</option>
-            <option value="CPNS & Kedinasan">CPNS & Sekolah Kedinasan</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>2. Mata Pelajaran / Subtes</label>
-          <select id="cfg-mapel"></select>
-        </div>
-
-        <div class="form-group">
-          <label>3. Tingkat Kesulitan</label>
-          <div class="chip-group" id="chip-tingkat">
-            <button type="button" class="chip" data-val="Mudah">Mudah</button>
-            <button type="button" class="chip" data-val="Sedang">Sedang</button>
-            <button type="button" class="chip" data-val="Sulit">Sulit</button>
-            <button type="button" class="chip active" data-val="Campuran">Campuran</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>4. Jumlah Soal</label>
-          <div class="chip-group" id="chip-jumlah">
-            <button type="button" class="chip active" data-val="10">10</button>
-            <button type="button" class="chip" data-val="30">30</button>
-            <button type="button" class="chip" data-val="50">50</button>
-            <button type="button" class="chip" data-val="70">70</button>
-            <button type="button" class="chip" data-val="100">100</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>5. Batas Waktu Ujian (Menit)</label>
-          <input type="number" id="cfg-waktu" min="1" max="240" value="15" />
-          <small class="hint">Otomatis disesuaikan dengan jumlah soal, dapat diubah manual.</small>
-        </div>
-
-        <button class="btn-primary" onclick="startTryOut()">Mulai Kerjakan Try Out</button>
-      </section>
-    </main>
-
     <!-- EXAM RUNNER VIEW -->
     <main id="view-exam" class="container hidden">
       <div class="exam-meta">
@@ -355,7 +293,7 @@
       </div>
     </main>
 
-   <!-- BOTTOM NAVIGATION BAR (4 MENU) -->
+    <!-- BOTTOM NAVIGATION BAR (4 MENU) -->
     <nav id="bottom-nav" class="bottom-nav hidden">
       <button id="nav-home" class="active" onclick="navigate('home')">
         <span>🏠</span>
