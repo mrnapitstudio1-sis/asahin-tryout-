@@ -2,10 +2,17 @@
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwqIdnFJil0oAMtzfJLw_MyuzvXjnVinEt_B8FSaOhjq1e-PYRPFTdJa0yWyQAkP77lbg/exec";
 
 const KURIKULUM = {
-  "SD": ["Matematika", "IPAS (IPA & IPS)", "Bahasa Indonesia", "Pendidikan Pancasila"],
+  "SD": ["Matematika", "IPAS (IPA & IPS)", "Bahasa Indonesia", "Bahasa Inggris", "Pendidikan Pancasila"],
   "SMP": ["Matematika", "IPA Terpadu", "IPS Terpadu", "Bahasa Indonesia", "Bahasa Inggris"],
   "SLTA": ["Penalaran Umum (UTBK)", "Pengetahuan Kuantitatif", "Literasi Bahasa Indonesia", "Literasi Bahasa Inggris"],
   "CPNS & Kedinasan": ["TWK (Wawasan Kebangsaan)", "TIU (Intelegensi Umum)", "TKP (Karakteristik Pribadi)"]
+};
+
+const LABEL_PROGRAM = {
+  "SD": "Pelajar SD (BankSoalSD)",
+  "SMP": "Pelajar SMP (BankSoalSMP)",
+  "SLTA": "Pelajar SLTA / UTBK (BankSoalSLTA)",
+  "CPNS & Kedinasan": "Umum - CPNS & Kedinasan (BankSoalCPNS)"
 };
 
 let authMode = "login";
@@ -24,9 +31,8 @@ let totalDurationSeconds = 0;
 // INISIALISASI APLIKASI
 document.addEventListener("DOMContentLoaded", () => {
   setupChips();
-  updateMapelOptions();
 
-  if (currentUser) {
+  if (currentUser && currentUser.jenjang_target) {
     initLoggedInUI();
   } else {
     showView("auth");
@@ -70,7 +76,7 @@ function switchAuthTab(mode) {
   document.getElementById("tab-register").classList.toggle("active", mode === "register");
   document.getElementById("field-nama").classList.toggle("hidden", mode === "login");
   document.getElementById("field-jenjang").classList.toggle("hidden", mode === "login");
-  document.getElementById("btn-auth-submit").textContent = mode === "login" ? "Masuk Sekarang" : "Daftar & Mulai";
+  document.getElementById("btn-auth-submit").textContent = mode === "login" ? "Masuk Sekarang" : "Daftar & Kunci Jenjang";
 }
 
 async function handleAuth(e) {
@@ -79,6 +85,11 @@ async function handleAuth(e) {
   const password = document.getElementById("auth-password").value.trim();
   const nama = document.getElementById("auth-nama").value.trim();
   const jenjang_target = document.getElementById("auth-jenjang").value;
+
+  if (authMode === "register" && !nama) {
+    alert("Nama lengkap wajib diisi saat mendaftar.");
+    return;
+  }
 
   const btn = document.getElementById("btn-auth-submit");
   btn.disabled = true;
@@ -101,37 +112,35 @@ async function handleAuth(e) {
     alert("Koneksi ke server gagal. Pastikan URL GAS sudah benar.");
   } finally {
     btn.disabled = false;
-    btn.textContent = authMode === "login" ? "Masuk Sekarang" : "Daftar & Mulai";
+    btn.textContent = authMode === "login" ? "Masuk Sekarang" : "Daftar & Kunci Jenjang";
   }
 }
 
 function initLoggedInUI() {
+  const jenjangUser = currentUser.jenjang_target || "SD";
   document.getElementById("user-name-display").textContent = currentUser.nama;
-  document.getElementById("user-target-badge").textContent = currentUser.jenjang_target || "UMUM";
-  if (KURIKULUM[currentUser.jenjang_target]) {
-    document.getElementById("cfg-jenjang").value = currentUser.jenjang_target;
-    updateMapelOptions();
-  }
+  document.getElementById("user-target-badge").textContent = jenjangUser;
+  document.getElementById("locked-jenjang-label").textContent = LABEL_PROGRAM[jenjangUser] || jenjangUser;
+  document.getElementById("header-subtitle").textContent = `Program ${jenjangUser}`;
+
+  // Muat hanya mata pelajaran sesuai jenjang akun user
+  const mapelSelect = document.getElementById("cfg-mapel");
+  mapelSelect.innerHTML = "";
+  (KURIKULUM[jenjangUser] || []).forEach(m => {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = m;
+    mapelSelect.appendChild(opt);
+  });
+
   navigate("home");
 }
 
 function logoutUser() {
   localStorage.removeItem("asahin_user");
   currentUser = null;
+  document.getElementById("header-subtitle").textContent = "Asah Kemampuan & Try Out";
   showView("auth");
-}
-
-// PENGATURAN KONFIGURASI TRY OUT
-function updateMapelOptions() {
-  const jenjang = document.getElementById("cfg-jenjang").value;
-  const mapelSelect = document.getElementById("cfg-mapel");
-  mapelSelect.innerHTML = "";
-  (KURIKULUM[jenjang] || []).forEach(m => {
-    const opt = document.createElement("option");
-    opt.value = m;
-    opt.textContent = m;
-    mapelSelect.appendChild(opt);
-  });
 }
 
 function setupChips() {
@@ -148,20 +157,20 @@ function setupChips() {
       document.querySelectorAll("#chip-jumlah .chip").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       selectedJumlah = parseInt(btn.dataset.val);
-      // Otomatis set waktu default (1.5 menit per soal, dibulatkan)
       document.getElementById("cfg-waktu").value = Math.ceil(selectedJumlah * 1.5);
     });
   });
 }
 
-// MULAI UJIAN
+// MULAI UJIAN (MENGAMBIL SOAL DARI BANKSOAL SPESIFIK USER)
 async function startTryOut() {
-  const jenjang = document.getElementById("cfg-jenjang").value;
+  const jenjang = currentUser.jenjang_target;
   const mapel = document.getElementById("cfg-mapel").value;
   const menit = parseInt(document.getElementById("cfg-waktu").value) || 15;
 
   const res = await callGAS({
     action: "getQuestions",
+    user_id: currentUser.user_id,
     jenjang,
     mapel,
     tingkat: selectedTingkat,
@@ -169,7 +178,7 @@ async function startTryOut() {
   });
 
   if (res.status !== "success" || !res.questions || res.questions.length === 0) {
-    alert("Belum ada soal tersedia di database untuk kombinasi ini.");
+    alert(`Belum ada soal tersedia pada bank soal ${jenjang} untuk mata pelajaran ${mapel} (${selectedTingkat}).`);
     return;
   }
 
@@ -228,7 +237,6 @@ function renderQuestion() {
     optContainer.appendChild(btn);
   });
 
-  // Render Grid Navigasi Soal
   const navGrid = document.getElementById("question-nav-grid");
   navGrid.innerHTML = "";
   examQuestions.forEach((item, idx) => {
@@ -282,14 +290,12 @@ async function finishTryOut() {
     let poinSoal = 0;
 
     if (q.bobot_opsi) {
-      // Skema TKP CPNS (Bobot 1 - 5)
       poinSoal = q.bobot_opsi[ans] || 0;
       maxPoin += 5;
       totalPoin += poinSoal;
       if (poinSoal === 5) benarCount++;
       isCorrect = poinSoal >= 4;
     } else {
-      // Skema Pilihan Ganda Reguler
       maxPoin += 1;
       if (ans === q.kunci) {
         benarCount++;
@@ -318,7 +324,7 @@ async function finishTryOut() {
   await callGAS({
     action: "submitResult",
     user_id: currentUser.user_id,
-    jenjang: document.getElementById("cfg-jenjang").value,
+    jenjang: currentUser.jenjang_target,
     mapel: document.getElementById("cfg-mapel").value,
     tingkat: selectedTingkat,
     jumlah_soal: examQuestions.length,
@@ -328,7 +334,7 @@ async function finishTryOut() {
   });
 }
 
-// MUAT DASHBOARD STATISTIK (HARIAN, MINGGUAN, KEMAJUAN)
+// MUAT DASHBOARD STATISTIK
 async function loadDashboardStats() {
   if (!currentUser) return;
   const res = await callGAS({ action: "getDashboard", user_id: currentUser.user_id });
@@ -343,7 +349,6 @@ async function loadDashboardStats() {
   document.getElementById("stat-harian").textContent = s.skor_harian;
   document.getElementById("stat-mingguan").textContent = s.skor_mingguan;
 
-  // Render Kemajuan per Mapel
   const progContainer = document.getElementById("progress-mapel-list");
   const entries = Object.entries(s.progress_mapel);
   if (entries.length > 0) {
@@ -363,7 +368,6 @@ async function loadDashboardStats() {
     }).join("");
   }
 
-  // Render Riwayat
   const histContainer = document.getElementById("history-list");
   if (s.riwayat_terbaru.length > 0) {
     histContainer.innerHTML = s.riwayat_terbaru.map(r => `
@@ -385,6 +389,7 @@ async function callGAS(payload) {
   });
   return await response.json();
 }
+
 // REGISTRASI SERVICE WORKER PWA
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
