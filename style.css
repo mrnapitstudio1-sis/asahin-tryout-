@@ -297,7 +297,7 @@ body {
 .prog-item { margin-bottom: 12px; }
 .prog-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
 
-/* BOTTOM NAVIGATION */
+/* UBAH GRID BOTTOM NAV MENJADI 4 KOLOM */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -306,39 +306,95 @@ body {
   background: #fff;
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 8px 0;
   z-index: 60;
 }
-.bottom-nav button {
-  background: none;
-  border: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  color: var(--muted);
-  font-size: 1.2rem;
-  cursor: pointer;
-}
-.bottom-nav button small { font-size: 0.72rem; font-weight: 600; }
-.bottom-nav button.active { color: var(--primary); }
-.locked-jenjang-box {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 12px;
-  padding: 10px 14px;
+
+/* LEADERBOARD & RANKING WILAYAH */
+.rank-banner {
+  background: linear-gradient(135deg, #0f172a, #1e40af);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 16px;
   margin-bottom: 14px;
+}
+.rank-banner-top {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
 }
-.locked-jenjang-box small {
-  color: var(--muted);
-  font-size: 0.8rem;
+.rank-banner-top h3 { font-size: 1.15rem; margin: 2px 0; }
+.rank-banner-top small { font-size: 0.78rem; opacity: 0.85; }
+
+.btn-edit-loc {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
   font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.locked-jenjang-box strong {
-  color: var(--primary);
+
+.my-rank-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+}
+.my-rank-strip span { font-size: 0.72rem; opacity: 0.85; display: block; }
+.my-rank-strip strong { font-size: 1.2rem; display: block; margin-top: 2px; }
+
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 10px;
+}
+.rank-row.is-me {
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+}
+.rank-medal {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--bg);
+  font-weight: 800;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rank-medal.top-1 { background: #fef3c7; color: #b45309; font-size: 1.1rem; }
+.rank-medal.top-2 { background: #f1f5f9; color: #334155; font-size: 1.1rem; }
+.rank-medal.top-3 { background: #ffedd5; color: #c2410c; font-size: 1.1rem; }
+
+.rank-info { flex: 1; min-width: 0; }
+.rank-info strong {
+  display: block;
   font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.rank-info small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank-score-box { text-align: right; }
+.rank-score-box strong { display: block; color: var(--primary); font-size: 1.05rem; }
+.rank-score-box small { font-size: 0.7rem; color: var(--muted); }
