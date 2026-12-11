@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e40af" />
+  <title>Tentang ASAHIN - Platform Try Out & Simulasi Ujian</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .btn-back-top {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      text-decoration: none;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .about-hero p {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      opacity: 0.94;
+      margin-top: 6px;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .feature-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .feature-item:first-of-type {
+      padding-top: 2px;
+    }
+
+    .feature-icon {
+      min-width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #eff6ff;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+    }
+
+    .feature-item h5 {
+      font-size: 0.92rem;
+      margin-bottom: 3px;
+      color: var(--text);
+    }
+    .feature-item p {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .program-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .program-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .program-box strong {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .program-box small {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+    .step-num {
+      min-width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cta-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .cta-group a {
+      text-decoration: none;
+      text-align: center;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" style="padding-bottom: 24px;">
+    <!-- HEADER TOP BAR -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="logo-badge">A</span>
+        <div>
+          <h1>ASAHIN</h1>
+          <small>Tentang Aplikasi</small>
+        </div>
+      </div>
+      <a href="index.html" class="btn-back-top">← Masuk / Daftar</a>
+    </header>
+
+    <main class="container">
+      <!-- HERO PENGENALAN -->
+      <div class="hero-card about-hero">
+        <span class="badge-target">Asah Kemampuan & Try Out</span>
+        <h2>Belajar Terarah, Bersaing Sehat di Wilayahmu</h2>
+        <p>
+          <strong>ASAHIN</strong> adalah aplikasi latihan soal dan simulasi Try Out berbasis web yang ringan untuk membantu pelajar serta pejuang seleksi ASN/Kedinasan mengukur kesiapan ujian secara terukur.
+        </p>
+      </div>
+
+      <!-- PROGRAM UJIAN YANG DIDUKUNG -->
+      <section class="card">
+        <h4 class="section-title">4 Program Ujian Tersedia</h4>
+        <div class="program-grid">
+          <div class="program-box">
+            <strong>🎒 Pelajar SD</strong>
+            <small>Matematika, IPAS, B. Indonesia, B. Inggris, Pendidikan Pancasila.</small>
+          </div>
+          <div class="program-box">
+            <strong>📘 Pelajar SMP</strong>
+            <small>Matematika, IPA Terpadu, IPS Terpadu, B. Indonesia, B. Inggris.</small>
+          </div>
+          <div class="program-box">
+            <strong>🎓 SLTA / UTBK</strong>
+            <small>Penalaran Umum, Kuantitatif, Literasi B. Indonesia & B. Inggris.</small>
+          </div>
+          <div class="program-box">
+            <strong>🏛️ CPNS & Kedinasan</strong>
+            <small>TWK, TIU, serta TKP dengan sistem pembobotan poin 1–5.</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- FITUR UNGGULAN -->
+      <section class="card">
+        <h4 class="section-title">Fitur Utama ASAHIN</h4>
+
+        <div class="feature-item">
+          <div class="feature-icon">⏱️</div>
+          <div>
+            <h5>Simulasi Try Out Berbatas Waktu</h5>
+            <p>Atur jumlah soal (10 hingga 100 butir) dan tingkat kesulitan (Mudah, Sedang, Sulit, atau Campuran) lengkap dengan penghitung waktu mundur otomatis.</p>
+          </div>
+        </div>
+
+        <div class="feature-item">
+          <div class="feature-icon">💡</div>
+          <div>
+            <h5>Kunci Jawaban & Pembahasan Langsung</h5>
+            <p>Setelah selesai mengerjakan, skor langsung dihitung beserta evaluasi tiap nomor soal dan pembahasan materinya.</p>
+          </div>
+        </div>
+
+        <div class="feature-item">
+          <div class="feature-icon">🏆</div>
+          <div>
+            <h5>Papan Peringkat Wilayah</h5>
+            <p>Bandingkan skor rata-ratamu dengan peserta lain pada jenjang yang sama mulai dari tingkat <strong>Kota/Kecamatan</strong>, <strong>Kabupaten</strong>, <strong>Provinsi</strong>, hingga <strong>Nasional</strong>.</p>
+          </div>
+        </div>
+
+        <div class="feature-item">
+          <div class="feature-icon">📊</div>
+          <div>
+            <h5>Rekam Kemajuan Harian & Mingguan</h5>
+            <p>Pantau akurasi penguasaan tiap mata pelajaran, rata-rata skor harian/mingguan, dan riwayat Try Out secara otomatis.</p>
+          </div>
+        </div>
+
+        <div class="feature-item">
+          <div class="feature-icon">📱</div>
+          <div>
+            <h5>Ringan & Bisa Dipasang di HP (PWA)</h5>
+            <p>Dapat ditambahkan langsung ke layar utama ponsel Android maupun iPhone layaknya aplikasi native tanpa memakan ruang penyimpanan besar.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- CARA PENGGUNAAN -->
+      <section class="card">
+        <h4 class="section-title">Cara Mulai Menggunakan</h4>
+        <div class="step-list">
+          <div class="step-row">
+            <span class="step-num">1</span>
+            <span><strong>Daftar Akun Gratis</strong> dan pilih program jenjang ujian serta domisili wilayahmu.</span>
+          </div>
+          <div class="step-row">
+            <span class="step-num">2</span>
+            <span><strong>Atur Paket Try Out</strong> sesuai mata pelajaran, tingkat kesulitan, dan jumlah soal.</span>
+          </div>
+          <div class="step-row">
+            <span class="step-num">3</span>
+            <span><strong>Kerjakan Simulasi</strong> sebelum waktu habis, lalu pelajari pembahasan setiap soal.</span>
+          </div>
+          <div class="step-row">
+            <span class="step-num">4</span>
+            <span><strong>Pantau Peringkat</strong> untuk melihat posisimu di Kota, Kabupaten, Provinsi, hingga Nasional.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- AJAKAN DAFTAR / MASUK -->
+      <section class="card">
+        <h4 class="section-title">Siap Menguji Kemampuanmu?</h4>
+        <p class="muted" style="margin-bottom: 12px;">
+          Buat akun sekarang untuk menyimpan progres belajarmu dan mulai bersaing di papan peringkat wilayah.
+        </p>
+        <div class="cta-group">
+          <a href="index.html?tab=register" class="btn-primary">Daftar Akun Baru Gratis</a>
+          <a href="index.html" class="btn-secondary">Sudah Punya Akun? Masuk</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
