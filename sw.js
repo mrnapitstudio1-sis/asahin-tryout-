@@ -1,4 +1,4 @@
-const CACHE_NAME = "asahin-shell-v2";
+const CACHE_NAME = "asahin-shell-v3";
 
 const STATIC_ASSETS = [
   "./",
