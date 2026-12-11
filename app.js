@@ -50,6 +50,10 @@ document.addEventListener("DOMContentLoaded", () => {
     initLoggedInUI();
   } else {
     showView("auth");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "register") {
+      switchAuthTab("register");
+    }
   }
 });
 
@@ -72,6 +76,7 @@ function showView(viewName) {
 
   const bottomNav = document.getElementById("bottom-nav");
   const timerBox = document.getElementById("timer-box");
+  const aboutLink = document.getElementById("header-about-link");
 
   if (viewName === "auth" || viewName === "exam") {
     bottomNav.classList.add("hidden");
@@ -81,8 +86,10 @@ function showView(viewName) {
 
   if (viewName === "exam") {
     timerBox.classList.remove("hidden");
+    if (aboutLink) aboutLink.classList.add("hidden");
   } else {
     timerBox.classList.add("hidden");
+    if (aboutLink) aboutLink.classList.remove("hidden");
   }
 }
 
