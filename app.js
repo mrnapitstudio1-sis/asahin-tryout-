@@ -377,6 +377,25 @@ function initLoggedInUI() {
 
 function logoutUser() {
   if (isExamActive) return;
+  const overlay = document.getElementById("logout-confirm-overlay");
+  const nameEl = document.getElementById("logout-user-name");
+  if (nameEl) {
+    nameEl.textContent = currentUser && currentUser.nama ? currentUser.nama : "ini";
+  }
+  if (overlay) {
+    overlay.classList.remove("hidden");
+  }
+}
+
+function closeLogoutConfirm() {
+  const overlay = document.getElementById("logout-confirm-overlay");
+  if (overlay) {
+    overlay.classList.add("hidden");
+  }
+}
+
+function confirmLogout() {
+  closeLogoutConfirm();
   localStorage.removeItem("asahin_user");
   currentUser = null;
   document.getElementById("header-subtitle").textContent = "Asah Kemampuan & Try Out";
