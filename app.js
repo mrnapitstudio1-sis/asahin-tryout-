@@ -895,3 +895,85 @@ if ("serviceWorker" in navigator) {
       .catch((err) => console.error("Registrasi Service Worker gagal:", err));
   });
 }
+// ==========================================
+// GANTI KATA SANDI (HANYA PASSWORD)
+// ==========================================
+function openChangePasswordModal() {
+  if (isExamActive || !currentUser) return;
+
+  const form = document.getElementById("form-change-password");
+  if (form) form.reset();
+
+  const emailEl = document.getElementById("cp-account-email");
+  if (emailEl) {
+    emailEl.textContent = currentUser.email || "";
+  }
+
+  const overlay = document.getElementById("change-password-overlay");
+  if (overlay) {
+    overlay.classList.remove("hidden");
+  }
+}
+
+function closeChangePasswordModal() {
+  const overlay = document.getElementById("change-password-overlay");
+  if (overlay) {
+    overlay.classList.add("hidden");
+  }
+  const form = document.getElementById("form-change-password");
+  if (form) form.reset();
+}
+
+async function handleChangePassword(e) {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const oldPassword = document.getElementById("cp-old-password").value;
+  const newPassword = document.getElementById("cp-new-password").value;
+  const confirmPassword = document.getElementById("cp-confirm-password").value;
+
+  if (!oldPassword || !newPassword || !confirmPassword) {
+    alert("Semua kolom kata sandi wajib diisi.");
+    return;
+  }
+
+  if (newPassword.length < 6) {
+    alert("Kata sandi baru minimal 6 karakter.");
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
+    alert("Konfirmasi kata sandi baru tidak cocok.");
+    return;
+  }
+
+  if (newPassword === oldPassword) {
+    alert("Kata sandi baru tidak boleh sama dengan kata sandi lama.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-cp-submit");
+  btn.disabled = true;
+  btn.textContent = "Menyimpan...";
+
+  try {
+    const res = await callGAS({
+      action: "changePassword",
+      user_id: currentUser.user_id,
+      old_password: oldPassword,
+      new_password: newPassword
+    });
+
+    if (res.status === "success") {
+      alert(res.message || "Kata sandi berhasil diperbarui!");
+      closeChangePasswordModal();
+    } else {
+      alert(res.message || "Gagal memperbarui kata sandi.");
+    }
+  } catch (err) {
+    alert("Koneksi ke server gagal. Coba beberapa saat lagi.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Simpan Sandi";
+  }
+}
