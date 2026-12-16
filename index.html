@@ -251,17 +251,18 @@
         <p id="question-text" class="question-body">Memuat soal...</p>
         <div id="options-container" class="options-list"></div>
       </div>
-
+    <div class="exam-footer-actions">
+        <button class="btn-secondary" onclick="prevQuestion()">Sebelumnya</button>
+        <button id="btn-next-q" class="btn-primary" onclick="nextQuestion()">Berikutnya</button>
+      </div>
+      
       <!-- NAVIGASI NOMOR SOAL -->
       <div class="card">
         <small class="nav-label">Navigasi Nomor Soal:</small>
         <div id="question-nav-grid" class="nav-grid"></div>
       </div>
 
-      <div class="exam-footer-actions">
-        <button class="btn-secondary" onclick="prevQuestion()">Sebelumnya</button>
-        <button id="btn-next-q" class="btn-primary" onclick="nextQuestion()">Berikutnya</button>
-      </div>
+      
     </main>
 
     <!-- RESULT & PEMBAHASAN VIEW -->
