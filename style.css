@@ -112,6 +112,13 @@ body.exam-locked #view-exam {
   margin-bottom: 14px;
 }
 
+.welcome-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
 .badge-target {
   display: inline-block;
   background: rgba(255,255,255,0.2);
@@ -235,6 +242,7 @@ body.exam-locked #view-exam {
   cursor: pointer;
 }
 .btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
 .btn-secondary { background: #e2e8f0; color: var(--text); }
 
 /* SCORE CARDS */
@@ -604,6 +612,7 @@ body.exam-locked #view-exam {
   color: var(--muted);
   margin-bottom: 18px;
 }
+
 /* MODAL KONFIRMASI KELUAR */
 .confirm-overlay {
   position: fixed;
@@ -686,4 +695,41 @@ body.exam-locked #view-exam {
 
 .btn-danger:active {
   background: #b91c1c;
+}
+
+/* MODAL GANTI KATA SANDI */
+.cp-modal-box {
+  text-align: left;
+}
+
+.cp-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cp-icon {
+  min-width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.cp-modal-header h3 {
+  margin-bottom: 2px;
+  font-size: 1.05rem;
+}
+
+.cp-modal-header small {
+  display: block;
+  font-size: 0.78rem;
+  word-break: break-all;
 }
