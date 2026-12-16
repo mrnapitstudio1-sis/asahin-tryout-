@@ -345,6 +345,18 @@
       </button>
     </div>
   </div>
+  <!-- MODAL KONFIRMASI KELUAR AKUN -->
+  <div id="logout-confirm-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="logout-modal-title" onclick="if(event.target === this) closeLogoutConfirm()">
+    <div class="confirm-box">
+      <div class="confirm-icon">🚪</div>
+      <h3 id="logout-modal-title">Keluar dari Aplikasi?</h3>
+      <p>Apakah Anda yakin ingin keluar dari akun <strong id="logout-user-name">ini</strong>? Anda perlu masuk kembali untuk melanjutkan latihan.</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn-secondary" onclick="closeLogoutConfirm()">Batal</button>
+        <button type="button" class="btn-danger" onclick="confirmLogout()">Ya</button>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
