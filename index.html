@@ -93,6 +93,14 @@
           <h3>Halo, <span id="user-name-display">Peserta</span>!</h3>
           <p id="user-program-desc">Fokus latihan terarah sesuai jenjang belajarmu.</p>
         </div>
+        <div class="welcome-banner">
+        <div style="flex: 1; min-width: 0;">
+          <span class="badge-target" id="user-target-badge">JENJANG</span>
+          <h3>Halo, <span id="user-name-display">Peserta</span>!</h3>
+          <p id="user-program-desc">Fokus latihan terarah sesuai jenjang belajarmu.</p>
+        </div>
+        <button type="button" class="btn-edit-loc" onclick="openChangePasswordModal()">🔑 Ganti Sandi</button>
+      </div>
       </div>
 
       <!-- RINGKASAN CEPAT -->
@@ -357,7 +365,41 @@
       </div>
     </div>
   </div>
+<!-- MODAL GANTI KATA SANDI (HANYA PASSWORD) -->
+  <div id="change-password-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cp-modal-title" onclick="if(event.target === this) closeChangePasswordModal()">
+    <div class="confirm-box cp-modal-box">
+      <div class="cp-modal-header">
+        <div class="cp-icon">🔑</div>
+        <div>
+          <h3 id="cp-modal-title">Ganti Kata Sandi</h3>
+          <small id="cp-account-email" class="muted">akun@email.com</small>
+        </div>
+      </div>
 
+      <form id="form-change-password" onsubmit="handleChangePassword(event)">
+        <div class="form-group">
+          <label for="cp-old-password">Kata Sandi Lama</label>
+          <input type="password" id="cp-old-password" required placeholder="Masukkan kata sandi saat ini" autocomplete="current-password" />
+        </div>
+
+        <div class="form-group">
+          <label for="cp-new-password">Kata Sandi Baru</label>
+          <input type="password" id="cp-new-password" required minlength="6" placeholder="Minimal 6 karakter" autocomplete="new-password" />
+        </div>
+
+        <div class="form-group">
+          <label for="cp-confirm-password">Konfirmasi Kata Sandi Baru</label>
+          <input type="password" id="cp-confirm-password" required minlength="6" placeholder="Ulangi kata sandi baru" autocomplete="new-password" />
+        </div>
+
+        <div class="confirm-actions">
+          <button type="button" class="btn-secondary" onclick="closeChangePasswordModal()">Batal</button>
+          <button type="submit" id="btn-cp-submit" class="btn-primary">Simpan Sandi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
   <script src="app.js"></script>
 </body>
 </html>
