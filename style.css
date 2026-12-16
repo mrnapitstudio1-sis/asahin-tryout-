@@ -114,9 +114,29 @@ body.exam-locked #view-exam {
 
 .welcome-banner {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+}
+
+.welcome-banner h3 {
+  font-size: 1.2rem;
+  line-height: 1.35;
+  margin-bottom: 4px;
+}
+
+.welcome-banner p {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
+.btn-welcome-pwd {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 0.78rem;
 }
 
 .badge-target {
