@@ -40,11 +40,25 @@ let timerInterval = null;
 let remainingSeconds = 0;
 let totalDurationSeconds = 0;
 
+// State Keamanan & Anti-Kecurangan (Fullscreen Lock)
+const MAX_CHEAT_VIOLATIONS = 3;
+let isExamActive = false;
+let cheatCount = 0;
+let lastViolationTimestamp = 0;
+let isSystemDialogOpen = false;
+
+const SUPPORTS_FULLSCREEN = !!(
+  document.documentElement.requestFullscreen ||
+  document.documentElement.webkitRequestFullscreen ||
+  document.documentElement.msRequestFullscreen
+);
+
 // INISIALISASI APLIKASI
 document.addEventListener("DOMContentLoaded", () => {
   populateProvinsiSelects();
   setupChips();
   setupRankFilters();
+  setupAntiCheatListeners();
 
   if (currentUser && currentUser.jenjang_target) {
     initLoggedInUI();
@@ -57,6 +71,169 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
+// ==========================================
+// MODUL KEAMANAN LAYAR PENUH & ANTI-CURANG
+// ==========================================
+function isCurrentlyFullscreen() {
+  return !!(
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement ||
+    document.msFullscreenElement
+  );
+}
+
+function enterExamFullscreen() {
+  const elem = document.documentElement;
+  try {
+    if (elem.requestFullscreen) {
+      elem.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    } else if (elem.webkitRequestFullscreen) {
+      elem.webkitRequestFullscreen();
+    } else if (elem.msRequestFullscreen) {
+      elem.msRequestFullscreen();
+    }
+  } catch (err) {
+    console.warn("Fullscreen tidak dapat diaktifkan:", err);
+  }
+}
+
+function exitExamFullscreen() {
+  try {
+    if (!isCurrentlyFullscreen()) return;
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    } else if (document.msExitFullscreen) {
+      document.msExitFullscreen();
+    }
+  } catch (err) {
+    console.warn("Gagal keluar fullscreen:", err);
+  }
+}
+
+function updateGuardBadge() {
+  const badge = document.getElementById("exam-guard-badge");
+  if (!badge) return;
+
+  badge.classList.remove("warn", "danger");
+  if (cheatCount === 0) {
+    badge.textContent = `🔒 Terkunci (0/${MAX_CHEAT_VIOLATIONS})`;
+  } else if (cheatCount === 1) {
+    badge.classList.add("warn");
+    badge.textContent = `⚠️ Peringatan (1/${MAX_CHEAT_VIOLATIONS})`;
+  } else {
+    badge.classList.add("danger");
+    badge.textContent = `🚨 Terakhir (${cheatCount}/${MAX_CHEAT_VIOLATIONS})`;
+  }
+}
+
+function handleExamViolation(reason) {
+  if (!isExamActive || isSystemDialogOpen) return;
+
+  // Cooldown 1.5 detik untuk mencegah 1 aksi memicu beberapa event sekaligus
+  const now = Date.now();
+  if (now - lastViolationTimestamp < 1500) return;
+  lastViolationTimestamp = now;
+
+  cheatCount++;
+  updateGuardBadge();
+
+  if (cheatCount >= MAX_CHEAT_VIOLATIONS) {
+    finishTryOut("pelanggaran_maksimal");
+    return;
+  }
+
+  const overlay = document.getElementById("anti-cheat-overlay");
+  const reasonEl = document.getElementById("anti-cheat-reason");
+  const countEl = document.getElementById("anti-cheat-count");
+  const maxEl = document.getElementById("anti-cheat-max");
+
+  if (reasonEl) reasonEl.textContent = reason;
+  if (countEl) countEl.textContent = cheatCount;
+  if (maxEl) maxEl.textContent = MAX_CHEAT_VIOLATIONS;
+  if (overlay) overlay.classList.remove("hidden");
+}
+
+function resumeExamFullscreen() {
+  const overlay = document.getElementById("anti-cheat-overlay");
+  if (overlay) overlay.classList.add("hidden");
+  if (SUPPORTS_FULLSCREEN) {
+    enterExamFullscreen();
+  }
+}
+
+function setupAntiCheatListeners() {
+  // 1. Deteksi keluar dari mode layar penuh
+  ["fullscreenchange", "webkitfullscreenchange", "msfullscreenchange"].forEach(evt => {
+    document.addEventListener(evt, () => {
+      if (isExamActive && SUPPORTS_FULLSCREEN && !isCurrentlyFullscreen()) {
+        handleExamViolation("Anda keluar dari mode layar penuh. Tekan tombol di bawah untuk melanjutkan ujian.");
+      }
+    });
+  });
+
+  // 2. Deteksi pindah tab, minimize browser, atau pindah aplikasi
+  document.addEventListener("visibilitychange", () => {
+    if (isExamActive && document.hidden) {
+      handleExamViolation("Anda terdeteksi meninggalkan halaman ujian atau membuka aplikasi lain.");
+    }
+  });
+
+  // 3. Deteksi layar kehilangan fokus (split-screen / floating window / notifikasi pop-up)
+  window.addEventListener("blur", () => {
+    if (isExamActive && !isSystemDialogOpen) {
+      handleExamViolation("Fokus layar teralihkan ke jendela atau aplikasi lain.");
+    }
+  });
+
+  // 4. Blokir klik kanan, seleksi teks, copy, cut, paste
+  ["contextmenu", "copy", "cut", "paste", "selectstart"].forEach(evt => {
+    document.addEventListener(evt, (e) => {
+      if (isExamActive) {
+        e.preventDefault();
+      }
+    });
+  });
+
+  // 5. Blokir pintasan keyboard (Copy, Paste, Inspect Element, View Source, Print)
+  document.addEventListener("keydown", (e) => {
+    if (!isExamActive) return;
+
+    const key = (e.key || "").toLowerCase();
+    const isBlockedShortcut =
+      e.key === "F12" ||
+      e.key === "PrintScreen" ||
+      (e.ctrlKey && ["c", "v", "x", "u", "s", "p", "a"].includes(key)) ||
+      (e.metaKey && ["c", "v", "x", "u", "s", "p", "a"].includes(key)) ||
+      (e.ctrlKey && e.shiftKey && ["i", "j", "c"].includes(key));
+
+    if (isBlockedShortcut) {
+      e.preventDefault();
+    }
+  });
+
+  // 6. Peringatan jika peserta mencoba menutup atau me-refresh halaman saat ujian
+  window.addEventListener("beforeunload", (e) => {
+    if (isExamActive) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
+  // 7. Tahan tombol Back browser saat ujian berlangsung
+  window.addEventListener("popstate", () => {
+    if (isExamActive) {
+      history.pushState({ examLock: true }, "", window.location.href);
+      handleExamViolation("Tombol kembali (Back) dinonaktifkan selama ujian berlangsung.");
+    }
+  });
+}
+
+// ==========================================
+// NAVIGASI & TAMPILAN
+// ==========================================
 function populateProvinsiSelects() {
   ["auth-provinsi", "edit-provinsi"].forEach(id => {
     const el = document.getElementById(id);
@@ -94,6 +271,8 @@ function showView(viewName) {
 }
 
 function navigate(target) {
+  if (isExamActive) return; // Cegah pindah menu jika ujian masih terkunci
+
   document.querySelectorAll(".bottom-nav button").forEach(b => b.classList.remove("active"));
   const navBtn = document.getElementById(`nav-${target}`);
   if (navBtn) navBtn.classList.add("active");
@@ -102,7 +281,9 @@ function navigate(target) {
   if (target === "rank") loadLeaderboard();
 }
 
+// ==========================================
 // AUTENTIKASI
+// ==========================================
 function switchAuthTab(mode) {
   authMode = mode;
   document.getElementById("tab-login").classList.toggle("active", mode === "login");
@@ -195,6 +376,7 @@ function initLoggedInUI() {
 }
 
 function logoutUser() {
+  if (isExamActive) return;
   localStorage.removeItem("asahin_user");
   currentUser = null;
   document.getElementById("header-subtitle").textContent = "Asah Kemampuan & Try Out";
@@ -220,35 +402,83 @@ function setupChips() {
   });
 }
 
-// MULAI UJIAN (MENGAMBIL SOAL DARI BANKSOAL SPESIFIK USER)
+// ==========================================
+// MULAI & JALANKAN UJIAN
+// ==========================================
 async function startTryOut() {
   const jenjang = currentUser.jenjang_target;
   const mapel = document.getElementById("cfg-mapel").value;
   const menit = parseInt(document.getElementById("cfg-waktu").value) || 15;
 
-  const res = await callGAS({
-    action: "getQuestions",
-    user_id: currentUser.user_id,
-    jenjang,
-    mapel,
-    tingkat: selectedTingkat,
-    jumlah_soal: selectedJumlah
-  });
-
-  if (res.status !== "success" || !res.questions || res.questions.length === 0) {
-    alert(`Belum ada soal tersedia pada bank soal ${jenjang} untuk mata pelajaran ${mapel} (${selectedTingkat}).`);
-    return;
+  // Aktifkan fullscreen segera saat tombol diklik agar gesture klik browser tidak kedaluwarsa
+  if (SUPPORTS_FULLSCREEN) {
+    enterExamFullscreen();
   }
 
-  examQuestions = res.questions;
-  userAnswers = {};
-  currentIndex = 0;
-  totalDurationSeconds = menit * 60;
-  remainingSeconds = totalDurationSeconds;
+  const startBtn = document.querySelector("#view-home .btn-primary");
+  const originalBtnText = startBtn ? startBtn.textContent : "Mulai Kerjakan Try Out";
+  if (startBtn) {
+    startBtn.disabled = true;
+    startBtn.textContent = "Memuat Soal & Mengunci Layar...";
+  }
 
-  showView("exam");
-  renderQuestion();
-  startCountdown();
+  try {
+    const res = await callGAS({
+      action: "getQuestions",
+      user_id: currentUser.user_id,
+      jenjang,
+      mapel,
+      tingkat: selectedTingkat,
+      jumlah_soal: selectedJumlah
+    });
+
+    if (res.status !== "success" || !res.questions || res.questions.length === 0) {
+      exitExamFullscreen();
+      alert(`Belum ada soal tersedia pada bank soal ${jenjang} untuk mata pelajaran ${mapel} (${selectedTingkat}).`);
+      return;
+    }
+
+    examQuestions = res.questions;
+    userAnswers = {};
+    currentIndex = 0;
+    totalDurationSeconds = menit * 60;
+    remainingSeconds = totalDurationSeconds;
+
+    // Reset & aktifkan mode anti-kecurangan
+    cheatCount = 0;
+    lastViolationTimestamp = Date.now(); // Beri jeda inisialisasi transisi layar penuh
+    isSystemDialogOpen = false;
+    isExamActive = true;
+    document.body.classList.add("exam-locked");
+    updateGuardBadge();
+    history.pushState({ examLock: true }, "", window.location.href);
+
+    showView("exam");
+    renderQuestion();
+    startCountdown();
+
+    // Pastikan jika browser gagal masuk fullscreen saat loading, overlay langsung meminta fullscreen
+    setTimeout(() => {
+      if (isExamActive && SUPPORTS_FULLSCREEN && !isCurrentlyFullscreen()) {
+        const overlay = document.getElementById("anti-cheat-overlay");
+        const reasonEl = document.getElementById("anti-cheat-reason");
+        const countEl = document.getElementById("anti-cheat-count");
+        const maxEl = document.getElementById("anti-cheat-max");
+        if (reasonEl) reasonEl.textContent = "Ujian wajib dijalankan dalam mode layar penuh. Silakan tekan tombol di bawah untuk mengunci layar.";
+        if (countEl) countEl.textContent = cheatCount;
+        if (maxEl) maxEl.textContent = MAX_CHEAT_VIOLATIONS;
+        if (overlay) overlay.classList.remove("hidden");
+      }
+    }, 600);
+  } catch (err) {
+    exitExamFullscreen();
+    alert("Gagal memuat soal Try Out. Periksa koneksi internet Anda.");
+  } finally {
+    if (startBtn) {
+      startBtn.disabled = false;
+      startBtn.textContent = originalBtnText;
+    }
+  }
 }
 
 function startCountdown() {
@@ -259,8 +489,7 @@ function startCountdown() {
     updateTimerDisplay();
     if (remainingSeconds <= 0) {
       clearInterval(timerInterval);
-      alert("Waktu habis! Jawaban Anda otomatis dikumpulkan.");
-      finishTryOut();
+      finishTryOut("waktu_habis");
     }
   }, 1000);
 }
@@ -326,16 +555,35 @@ function nextQuestion() {
     currentIndex++;
     renderQuestion();
   } else {
-    if (confirm("Yakin ingin mengakhiri Try Out dan melihat skor?")) {
-      finishTryOut();
+    isSystemDialogOpen = true;
+    const yakinSelesai = confirm("Yakin ingin mengakhiri Try Out dan melihat skor?");
+    setTimeout(() => {
+      isSystemDialogOpen = false;
+    }, 300);
+
+    if (yakinSelesai) {
+      finishTryOut("normal");
     }
   }
 }
 
+// ==========================================
 // PENILAIAN & SIMPAN SKOR
-async function finishTryOut() {
+// ==========================================
+async function finishTryOut(finishReason = "normal") {
   clearInterval(timerInterval);
-  const durasiTerpakai = totalDurationSeconds - remainingSeconds;
+
+  // Matikan kunci anti-kecurangan dan kembalikan layar normal
+  isExamActive = false;
+  isSystemDialogOpen = false;
+  document.body.classList.remove("exam-locked");
+
+  const overlay = document.getElementById("anti-cheat-overlay");
+  if (overlay) overlay.classList.add("hidden");
+
+  exitExamFullscreen();
+
+  const durasiTerpakai = Math.max(0, totalDurationSeconds - remainingSeconds);
 
   let benarCount = 0;
   let totalPoin = 0;
@@ -376,6 +624,28 @@ async function finishTryOut() {
 
   document.getElementById("res-skor").textContent = skorAkhir;
   document.getElementById("res-summary").textContent = `Benar optimal ${benarCount} dari ${examQuestions.length} soal`;
+
+  // Tampilkan status integritas ujian pada kartu hasil
+  const cheatInfoEl = document.getElementById("res-cheat-info");
+  if (cheatInfoEl) {
+    cheatInfoEl.classList.remove("hidden", "clean", "violated");
+    if (finishReason === "pelanggaran_maksimal") {
+      cheatInfoEl.classList.add("violated");
+      cheatInfoEl.textContent = `⛔ Ujian dihentikan otomatis karena mencapai batas maksimal pelanggaran (${cheatCount}/${MAX_CHEAT_VIOLATIONS}).`;
+    } else if (finishReason === "waktu_habis") {
+      cheatInfoEl.classList.add(cheatCount > 0 ? "violated" : "clean");
+      cheatInfoEl.textContent = cheatCount > 0
+        ? `⏱ Waktu habis • Tercatat ${cheatCount}x pelanggaran keluar layar/tab.`
+        : `⏱ Waktu habis • Selesai bersih tanpa pelanggaran (0/${MAX_CHEAT_VIOLATIONS}).`;
+    } else if (cheatCount > 0) {
+      cheatInfoEl.classList.add("violated");
+      cheatInfoEl.textContent = `⚠️ Selesai dengan catatan ${cheatCount}x pelanggaran keluar layar/tab.`;
+    } else {
+      cheatInfoEl.classList.add("clean");
+      cheatInfoEl.textContent = `✅ Selesai bersih tanpa pelanggaran (0/${MAX_CHEAT_VIOLATIONS}).`;
+    }
+  }
+
   document.getElementById("review-list").innerHTML = reviewHTML.join("");
   showView("result");
 
@@ -388,11 +658,15 @@ async function finishTryOut() {
     jumlah_soal: examQuestions.length,
     benar: benarCount,
     skor: skorAkhir,
-    durasi_detik: durasiTerpakai
+    durasi_detik: durasiTerpakai,
+    pelanggaran: cheatCount,
+    status_ujian: finishReason
   });
 }
 
+// ==========================================
 // MUAT DASHBOARD STATISTIK
+// ==========================================
 async function loadDashboardStats() {
   if (!currentUser) return;
   const res = await callGAS({ action: "getDashboard", user_id: currentUser.user_id });
@@ -440,7 +714,9 @@ async function loadDashboardStats() {
   }
 }
 
+// ==========================================
 // EDITOR WILAYAH & PAPAN PERINGKAT (LEADERBOARD)
+// ==========================================
 function toggleRegionEditor() {
   const card = document.getElementById("region-editor-card");
   card.classList.toggle("hidden");
