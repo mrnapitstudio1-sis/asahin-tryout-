@@ -1,4 +1,4 @@
-const CACHE_NAME = "asahin-shell-v3";
+const CACHE_NAME = "asahin-shell-v4";
 
 const STATIC_ASSETS = [
   "./",
@@ -10,12 +10,15 @@ const STATIC_ASSETS = [
   "./privacy-policy.html"
 ];
 
-// 1. INSTALL: Simpan kerangka antarmuka aplikasi ke cache
+// 1. INSTALL: Simpan kerangka antarmuka aplikasi versi terbaru ke cache
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+      const freshRequests = STATIC_ASSETS.map(
+        (asset) => new Request(asset, { cache: "reload" })
+      );
+      return cache.addAll(freshRequests);
     })
   );
 });
@@ -33,7 +36,7 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// 3. FETCH: Tangani permintaan jaringan dan fallback offline
+// 3. FETCH: Tangani permintaan jaringan (Network-First) dan fallback offline
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
