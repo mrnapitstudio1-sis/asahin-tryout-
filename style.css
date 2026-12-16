@@ -18,11 +18,34 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html:fullscreen,
+html:-webkit-full-screen,
+body:fullscreen,
+body:-webkit-full-screen {
+  background: var(--bg);
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
   display: flex;
   justify-content: center;
+}
+
+/* KUNCI SELEKSI TEKS & PULL-TO-REFRESH SAAT UJIAN BERLANGSUNG */
+body.exam-locked {
+  overscroll-behavior-y: contain;
+}
+
+body.exam-locked #view-exam {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #app {
@@ -114,6 +137,26 @@ body {
 .locked-jenjang-box strong {
   font-size: 0.92rem;
   color: var(--primary);
+}
+
+/* PEMBERITAHUAN KEAMANAN UJIAN DI BERANDA */
+.exam-security-notice {
+  background: #fefce8;
+  border: 1px solid #fde047;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.exam-security-notice strong {
+  display: block;
+  font-size: 0.84rem;
+  color: #854d0e;
+  margin-bottom: 4px;
+}
+.exam-security-notice p {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #713f12;
 }
 
 /* FORMS & CONTROLS */
@@ -217,9 +260,34 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 8px;
   font-weight: 600;
   font-size: 0.88rem;
+}
+.exam-badges-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pill-guard {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.pill-guard.warn {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+.pill-guard.danger {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
 }
 .pill-level {
   background: #dbeafe;
@@ -308,6 +376,26 @@ body {
 /* RESULT & STATS */
 .result-hero { text-align: center; }
 .result-hero h2 { font-size: 2.8rem; color: var(--primary); margin: 8px 0; }
+.res-cheat-badge {
+  margin: 10px auto 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.res-cheat-badge.clean {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+.res-cheat-badge.violated {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
 .section-title { font-size: 1rem; margin-bottom: 12px; }
 .muted { color: var(--muted); font-size: 0.88rem; }
 
@@ -453,3 +541,66 @@ body {
 .rank-score-box { text-align: right; }
 .rank-score-box strong { display: block; color: var(--primary); font-size: 1.05rem; }
 .rank-score-box small { font-size: 0.7rem; color: var(--muted); }
+
+/* ANTI-CHEAT FULLSCREEN BLOCKER OVERLAY */
+.anti-cheat-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.anti-cheat-box {
+  width: 100%;
+  max-width: 400px;
+  background: #ffffff;
+  color: var(--text);
+  border-radius: 20px;
+  padding: 24px 20px;
+  text-align: center;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+  border-top: 6px solid #dc2626;
+}
+
+.anti-cheat-icon {
+  font-size: 2.6rem;
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.anti-cheat-box h3 {
+  font-size: 1.15rem;
+  color: #dc2626;
+  margin-bottom: 8px;
+}
+
+.anti-cheat-box p {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #334155;
+  margin-bottom: 14px;
+}
+
+.anti-cheat-counter {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  margin-bottom: 12px;
+}
+
+.anti-cheat-note {
+  display: block;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--muted);
+  margin-bottom: 18px;
+}
