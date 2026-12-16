@@ -150,6 +150,12 @@
           <small class="hint">Otomatis disesuaikan dengan jumlah soal, dapat diubah manual.</small>
         </div>
 
+        <!-- PEMBERITAHUAN MODE LAYAR PENUH & ANTI-CURANG -->
+        <div class="exam-security-notice">
+          <strong>🔒 Mode Ujian Terkunci (Layar Penuh)</strong>
+          <p>Ujian otomatis berjalan dalam layar penuh. Keluar dari layar penuh, berpindah tab/aplikasi, atau menyalin teks akan tercatat sebagai pelanggaran (maks. 3 kali sebelum ujian dikumpulkan otomatis).</p>
+        </div>
+
         <button class="btn-primary" onclick="startTryOut()">Mulai Kerjakan Try Out</button>
       </section>
     </main>
@@ -233,7 +239,10 @@
     <main id="view-exam" class="container hidden">
       <div class="exam-meta">
         <span id="exam-progress-text">Soal 1 / 10</span>
-        <span id="exam-level-badge" class="pill-level">Sedang</span>
+        <div class="exam-badges-right">
+          <span id="exam-guard-badge" class="pill-guard" title="Status Pengawasan Ujian">🔒 Terkunci (0/3)</span>
+          <span id="exam-level-badge" class="pill-level">Sedang</span>
+        </div>
       </div>
       <div class="progress-bar-bg">
         <div id="exam-progress-bar" class="progress-bar-fill" style="width: 10%"></div>
@@ -262,6 +271,7 @@
         <span class="badge-target">Hasil Try Out</span>
         <h2 id="res-skor">0</h2>
         <p id="res-summary">Benar 0 dari 10 soal</p>
+        <div id="res-cheat-info" class="res-cheat-badge hidden"></div>
         <button class="btn-primary" onclick="navigate('home')">Kembali ke Beranda</button>
       </div>
       <h4 class="section-title">Pembahasan & Evaluasi Jawaban</h4>
@@ -316,6 +326,24 @@
         <small>Keluar</small>
       </button>
     </nav>
+  </div>
+
+  <!-- ANTI-CHEAT FULLSCREEN BLOCKER OVERLAY -->
+  <div id="anti-cheat-overlay" class="anti-cheat-overlay hidden" role="alertdialog" aria-modal="true">
+    <div class="anti-cheat-box">
+      <div class="anti-cheat-icon">⚠️</div>
+      <h3>Peringatan Keamanan Ujian!</h3>
+      <p id="anti-cheat-reason">Anda terdeteksi keluar dari mode layar penuh atau berpindah ke tab/aplikasi lain.</p>
+      <div class="anti-cheat-counter">
+        Pelanggaran ke-<strong id="anti-cheat-count">1</strong> dari batas maksimal <strong id="anti-cheat-max">3</strong> kali
+      </div>
+      <small class="anti-cheat-note">
+        Soal disembunyikan sementara. Jika pelanggaran mencapai batas maksimal, ujian akan otomatis dihentikan dan jawaban dikumpulkan.
+      </small>
+      <button type="button" id="btn-resume-exam" class="btn-primary" onclick="resumeExamFullscreen()">
+        Kembali ke Layar Penuh
+      </button>
+    </div>
   </div>
 
   <script src="app.js"></script>
