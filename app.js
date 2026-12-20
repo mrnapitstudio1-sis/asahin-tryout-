@@ -4,7 +4,13 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwqIdnFJil0oAMtzfJL
 const KURIKULUM = {
   "SD": ["Matematika", "IPAS (IPA & IPS)", "Bahasa Indonesia", "Bahasa Inggris", "Pendidikan Pancasila"],
   "SMP": ["Matematika", "IPA Terpadu", "IPS Terpadu", "Bahasa Indonesia", "Bahasa Inggris"],
-  "SLTA": ["Penalaran Umum (UTBK)", "Pengetahuan Kuantitatif", "Literasi Bahasa Indonesia", "Literasi Bahasa Inggris","Penalaran Matematika"],
+  "SLTA": [
+    "Penalaran Umum (UTBK)",
+    "Pengetahuan Kuantitatif",
+    "Literasi Bahasa Indonesia",
+    "Literasi Bahasa Inggris",
+    "Penalaran Matematika"
+  ],
   "CPNS & Kedinasan": ["TWK (Wawasan Kebangsaan)", "TIU (Intelegensi Umum)", "TKP (Karakteristik Pribadi)"]
 };
 
@@ -15,22 +21,13 @@ const LABEL_PROGRAM = {
   "CPNS & Kedinasan": "Umum - CPNS & Kedinasan (BankSoalCPNS)"
 };
 
-const PROVINSI_INDONESIA = [
-  "Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Kepulauan Riau",
-  "Jambi", "Sumatera Selatan", "Kepulauan Bangka Belitung", "Bengkulu", "Lampung",
-  "DKI Jakarta", "Jawa Barat", "Banten", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur",
-  "Bali", "Nusa Tenggara Barat", "Nusa Tenggara Timur",
-  "Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan", "Kalimantan Timur", "Kalimantan Utara",
-  "Sulawesi Utara", "Gorontalo", "Sulawesi Tengah", "Sulawesi Barat", "Sulawesi Selatan", "Sulawesi Tenggara",
-  "Maluku", "Maluku Utara", "Papua", "Papua Barat", "Papua Selatan", "Papua Tengah", "Papua Pegunungan", "Papua Barat Daya"
-];
-
 let authMode = "login";
 let currentUser = JSON.parse(localStorage.getItem("asahin_user") || "null");
 let selectedTingkat = "Campuran";
 let selectedJumlah = 10;
 let selectedRankScope = "kota";
 let selectedRankPeriod = "semua";
+
 // State Database Wilayah Dinamis
 const ADD_NEW_KEC_VALUE = "__ADD_NEW_KEC__";
 let wilayahTree = {};
@@ -43,6 +40,7 @@ let currentIndex = 0;
 let timerInterval = null;
 let remainingSeconds = 0;
 let totalDurationSeconds = 0;
+let activeExamMeta = { jenjang: "", mapel: "", tingkat: "" };
 
 // State Keamanan & Anti-Kecurangan (Fullscreen Lock)
 const MAX_CHEAT_VIOLATIONS = 3;
@@ -57,7 +55,37 @@ const SUPPORTS_FULLSCREEN = !!(
   document.documentElement.msRequestFullscreen
 );
 
+// ==========================================
+// HELPER UMUM
+// ==========================================
+function escapeHtml(val) {
+  return String(val === null || val === undefined ? "" : val)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function normalizeClientText(val) {
+  return String(val === null || val === undefined ? "" : val)
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function isValidBobotOpsi(bobot) {
+  return !!(
+    bobot &&
+    typeof bobot === "object" &&
+    !Array.isArray(bobot) &&
+    Object.keys(bobot).length > 0
+  );
+}
+
+// ==========================================
 // INISIALISASI APLIKASI
+// ==========================================
 document.addEventListener("DOMContentLoaded", () => {
   loadWilayahData();
   setupChips();
@@ -74,6 +102,292 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 });
+
+// ==========================================
+// MODUL DATABASE WILAYAH (PROV -> KAB/KOTA -> KECAMATAN)
+// ==========================================
+function findKeyIgnoreCase(obj, target) {
+  if (!obj || !target) return "";
+  const normTarget = normalizeClientText(target);
+  return Object.keys(obj).find(k => normalizeClientText(k) === normTarget) || "";
+}
+
+function fillSelectOptions(selectEl, placeholder, items, extraOption = null) {
+  if (!selectEl) return;
+  selectEl.innerHTML = "";
+
+  const ph = document.createElement("option");
+  ph.value = "";
+  ph.textContent = placeholder;
+  selectEl.appendChild(ph);
+
+  items.forEach(item => {
+    const opt = document.createElement("option");
+    opt.value = item;
+    opt.textContent = item;
+    selectEl.appendChild(opt);
+  });
+
+  if (extraOption) {
+    const extra = document.createElement("option");
+    extra.value = extraOption.value;
+    extra.textContent = extraOption.label;
+    selectEl.appendChild(extra);
+  }
+}
+
+function populateProvinsiSelects(prefixTarget = null) {
+  const prefixes = prefixTarget ? [prefixTarget] : ["auth", "edit"];
+  prefixes.forEach(prefix => {
+    const provEl = document.getElementById(`${prefix}-provinsi`);
+    const kabEl = document.getElementById(`${prefix}-kabupaten`);
+    const kecEl = document.getElementById(`${prefix}-kota`);
+    const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
+    const addBox = document.getElementById(`${prefix}-add-kec-box`);
+    if (!provEl) return;
+
+    const currentVal = provEl.value;
+    if (wilayahProvinsiList.length === 0) {
+      fillSelectOptions(provEl, "-- Data Wilayah belum tersedia --", []);
+    } else {
+      fillSelectOptions(provEl, "-- Pilih Provinsi --", wilayahProvinsiList);
+    }
+
+    const matchedProv = findKeyIgnoreCase(wilayahTree, currentVal);
+    if (matchedProv) {
+      provEl.value = matchedProv;
+    } else {
+      if (kabEl) {
+        fillSelectOptions(kabEl, "-- Pilih Provinsi terlebih dahulu --", []);
+        kabEl.disabled = true;
+      }
+      if (kecEl) {
+        fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+        kecEl.disabled = true;
+      }
+      if (btnAdd) btnAdd.classList.add("hidden");
+      if (addBox) addBox.classList.add("hidden");
+    }
+  });
+}
+
+async function loadWilayahData() {
+  try {
+    const res = await callGAS({ action: "getWilayah" });
+    if (res.status === "success" && res.tree) {
+      wilayahTree = res.tree;
+      wilayahProvinsiList = Array.isArray(res.provinsi_list)
+        ? res.provinsi_list
+        : Object.keys(res.tree);
+      populateProvinsiSelects();
+    } else {
+      console.error("Gagal memuat database Wilayah:", res);
+      ["auth", "edit"].forEach(prefix => {
+        const el = document.getElementById(`${prefix}-provinsi`);
+        fillSelectOptions(el, "-- Gagal memuat wilayah --", []);
+      });
+    }
+  } catch (err) {
+    console.error("Koneksi gagal saat memuat database Wilayah:", err);
+    ["auth", "edit"].forEach(prefix => {
+      const el = document.getElementById(`${prefix}-provinsi`);
+      fillSelectOptions(el, "-- Koneksi wilayah gagal --", []);
+    });
+  }
+}
+
+function onWilayahProvinsiChange(prefix, presetKab = "", presetKec = "") {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  const kabEl = document.getElementById(`${prefix}-kabupaten`);
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
+  const addBox = document.getElementById(`${prefix}-add-kec-box`);
+  const newInput = document.getElementById(`${prefix}-new-kecamatan`);
+
+  if (btnAdd) btnAdd.classList.add("hidden");
+  if (addBox) addBox.classList.add("hidden");
+  if (newInput) newInput.value = "";
+
+  const provKey = findKeyIgnoreCase(wilayahTree, provEl ? provEl.value : "");
+  if (!provKey) {
+    fillSelectOptions(kabEl, "-- Pilih Provinsi terlebih dahulu --", []);
+    if (kabEl) kabEl.disabled = true;
+    fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+    if (kecEl) kecEl.disabled = true;
+    return;
+  }
+
+  const kabList = Object.keys(wilayahTree[provKey] || {});
+  fillSelectOptions(
+    kabEl,
+    kabList.length > 0 ? "-- Pilih Kabupaten / Kota --" : "-- Belum ada data Kab/Kota --",
+    kabList
+  );
+  if (kabEl) kabEl.disabled = kabList.length === 0;
+
+  fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+  if (kecEl) kecEl.disabled = true;
+
+  if (presetKab) {
+    const kabKey = findKeyIgnoreCase(wilayahTree[provKey], presetKab);
+    if (kabKey && kabEl) {
+      kabEl.value = kabKey;
+      onWilayahKabupatenChange(prefix, presetKec);
+    }
+  }
+}
+
+function onWilayahKabupatenChange(prefix, presetKec = "") {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  const kabEl = document.getElementById(`${prefix}-kabupaten`);
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
+  const addBox = document.getElementById(`${prefix}-add-kec-box`);
+  const newInput = document.getElementById(`${prefix}-new-kecamatan`);
+
+  if (addBox) addBox.classList.add("hidden");
+  if (newInput) newInput.value = "";
+
+  const provKey = findKeyIgnoreCase(wilayahTree, provEl ? provEl.value : "");
+  const kabKey = provKey ? findKeyIgnoreCase(wilayahTree[provKey], kabEl ? kabEl.value : "") : "";
+
+  if (!provKey || !kabKey) {
+    fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+    if (kecEl) kecEl.disabled = true;
+    if (btnAdd) btnAdd.classList.add("hidden");
+    return;
+  }
+
+  const kecList = wilayahTree[provKey][kabKey] || [];
+  fillSelectOptions(
+    kecEl,
+    "-- Pilih Kecamatan --",
+    kecList,
+    { value: ADD_NEW_KEC_VALUE, label: "+ Tambah Kecamatan Baru..." }
+  );
+  if (kecEl) kecEl.disabled = false;
+  if (btnAdd) btnAdd.classList.remove("hidden");
+
+  if (presetKec) {
+    const normPreset = normalizeClientText(presetKec);
+    const matchedKec = kecList.find(item => normalizeClientText(item) === normPreset);
+    if (matchedKec && kecEl) {
+      kecEl.value = matchedKec;
+    }
+  }
+}
+
+function onWilayahKecamatanChange(prefix) {
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  if (!kecEl) return;
+
+  if (kecEl.value === ADD_NEW_KEC_VALUE) {
+    toggleAddKecamatanBox(prefix, true);
+  } else {
+    toggleAddKecamatanBox(prefix, false);
+  }
+}
+
+function toggleAddKecamatanBox(prefix, show) {
+  const box = document.getElementById(`${prefix}-add-kec-box`);
+  const input = document.getElementById(`${prefix}-new-kecamatan`);
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  if (!box) return;
+
+  if (show) {
+    box.classList.remove("hidden");
+    if (input) input.focus();
+  } else {
+    box.classList.add("hidden");
+    if (input) input.value = "";
+    if (kecEl && kecEl.value === ADD_NEW_KEC_VALUE) {
+      kecEl.value = "";
+    }
+  }
+}
+
+async function submitNewKecamatan(prefix) {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  const kabEl = document.getElementById(`${prefix}-kabupaten`);
+  const inputEl = document.getElementById(`${prefix}-new-kecamatan`);
+  const saveBtn = document.getElementById(`${prefix}-btn-save-kec`);
+
+  const provinsi = provEl ? provEl.value.trim() : "";
+  const kabupaten_kota = kabEl ? kabEl.value.trim() : "";
+  const kota = inputEl ? inputEl.value.trim() : "";
+
+  if (!provinsi || !kabupaten_kota) {
+    alert("Pilih Provinsi dan Kabupaten/Kota terlebih dahulu.");
+    return;
+  }
+  if (kota.length < 2) {
+    alert("Nama kecamatan minimal 2 karakter.");
+    if (inputEl) inputEl.focus();
+    return;
+  }
+
+  const origText = saveBtn ? saveBtn.textContent : "Simpan Kecamatan";
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Menyimpan...";
+  }
+
+  try {
+    const res = await callGAS({
+      action: "addKecamatan",
+      provinsi,
+      kabupaten_kota,
+      kota
+    });
+
+    if (res.status !== "success") {
+      alert(res.message || "Gagal menambahkan kecamatan baru.");
+      return;
+    }
+
+    wilayahTree = res.tree || wilayahTree;
+    wilayahProvinsiList = Array.isArray(res.provinsi_list)
+      ? res.provinsi_list
+      : Object.keys(wilayahTree);
+
+    const savedProv = res.data.provinsi;
+    const savedKab = res.data.kabupaten_kota;
+    const savedKec = res.data.kota;
+
+    // Segarkan daftar di kedua form dan langsung pilih kecamatan baru di form aktif
+    populateProvinsiSelects();
+    if (provEl) {
+      provEl.value = savedProv;
+      onWilayahProvinsiChange(prefix, savedKab, savedKec);
+    }
+    toggleAddKecamatanBox(prefix, false);
+
+    alert(res.message || `Kecamatan "${savedKec}" berhasil disimpan.`);
+  } catch (err) {
+    console.error("Gagal menyimpan kecamatan baru:", err);
+    alert(`Gagal terhubung ke server saat menyimpan kecamatan baru: ${err.message || "Periksa koneksi internet."}`);
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = origText;
+    }
+  }
+}
+
+function applyWilayahPreset(prefix, prov, kab, kec) {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  if (!provEl) return;
+
+  toggleAddKecamatanBox(prefix, false);
+  const provKey = findKeyIgnoreCase(wilayahTree, prov);
+  if (provKey) {
+    provEl.value = provKey;
+    onWilayahProvinsiChange(prefix, kab, kec);
+  } else {
+    provEl.value = "";
+    onWilayahProvinsiChange(prefix);
+  }
+}
 
 // ==========================================
 // MODUL KEAMANAN LAYAR PENUH & ANTI-CURANG
@@ -136,7 +450,6 @@ function updateGuardBadge() {
 function handleExamViolation(reason) {
   if (!isExamActive || isSystemDialogOpen) return;
 
-  // Cooldown 1.5 detik untuk mencegah 1 aksi memicu beberapa event sekaligus
   const now = Date.now();
   if (now - lastViolationTimestamp < 1500) return;
   lastViolationTimestamp = now;
@@ -238,280 +551,6 @@ function setupAntiCheatListeners() {
 // ==========================================
 // NAVIGASI & TAMPILAN
 // ==========================================
-function findKeyIgnoreCase(obj, target) {
-  if (!obj || !target) return "";
-  const normTarget = String(target).trim().toLowerCase().replace(/\s+/g, " ");
-  return Object.keys(obj).find(
-    k => k.trim().toLowerCase().replace(/\s+/g, " ") === normTarget
-  ) || "";
-}
-
-function fillSelectOptions(selectEl, placeholder, items, extraOption = null) {
-  if (!selectEl) return;
-  selectEl.innerHTML = "";
-
-  const ph = document.createElement("option");
-  ph.value = "";
-  ph.textContent = placeholder;
-  selectEl.appendChild(ph);
-
-  items.forEach(item => {
-    const opt = document.createElement("option");
-    opt.value = item;
-    opt.textContent = item;
-    selectEl.appendChild(opt);
-  });
-
-  if (extraOption) {
-    const extra = document.createElement("option");
-    extra.value = extraOption.value;
-    extra.textContent = extraOption.label;
-    selectEl.appendChild(extra);
-  }
-}
-
-function populateProvinsiSelects(prefixTarget = null) {
-  const prefixes = prefixTarget ? [prefixTarget] : ["auth", "edit"];
-  prefixes.forEach(prefix => {
-    const provEl = document.getElementById(`${prefix}-provinsi`);
-    const kabEl = document.getElementById(`${prefix}-kabupaten`);
-    const kecEl = document.getElementById(`${prefix}-kota`);
-    const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
-    const addBox = document.getElementById(`${prefix}-add-kec-box`);
-    if (!provEl) return;
-
-    const currentVal = provEl.value;
-    if (wilayahProvinsiList.length === 0) {
-      fillSelectOptions(provEl, "-- Data Wilayah belum tersedia --", []);
-    } else {
-      fillSelectOptions(provEl, "-- Pilih Provinsi --", wilayahProvinsiList);
-    }
-
-    const matchedProv = findKeyIgnoreCase(wilayahTree, currentVal);
-    if (matchedProv) {
-      provEl.value = matchedProv;
-    } else {
-      if (kabEl) {
-        fillSelectOptions(kabEl, "-- Pilih Provinsi terlebih dahulu --", []);
-        kabEl.disabled = true;
-      }
-      if (kecEl) {
-        fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
-        kecEl.disabled = true;
-      }
-      if (btnAdd) btnAdd.classList.add("hidden");
-      if (addBox) addBox.classList.add("hidden");
-    }
-  });
-}
-
-async function loadWilayahData() {
-  try {
-    const res = await callGAS({ action: "getWilayah" });
-    if (res.status === "success" && res.tree) {
-      wilayahTree = res.tree;
-      wilayahProvinsiList = res.provinsi_list || Object.keys(res.tree);
-      populateProvinsiSelects();
-    } else {
-      ["auth", "edit"].forEach(prefix => {
-        const el = document.getElementById(`${prefix}-provinsi`);
-        fillSelectOptions(el, "-- Gagal memuat wilayah --", []);
-      });
-    }
-  } catch (err) {
-    console.error("Gagal memuat database Wilayah:", err);
-    ["auth", "edit"].forEach(prefix => {
-      const el = document.getElementById(`${prefix}-provinsi`);
-      fillSelectOptions(el, "-- Koneksi wilayah gagal --", []);
-    });
-  }
-}
-
-function onWilayahProvinsiChange(prefix, presetKab = "", presetKec = "") {
-  const provEl = document.getElementById(`${prefix}-provinsi`);
-  const kabEl = document.getElementById(`${prefix}-kabupaten`);
-  const kecEl = document.getElementById(`${prefix}-kota`);
-  const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
-  const addBox = document.getElementById(`${prefix}-add-kec-box`);
-
-  if (btnAdd) btnAdd.classList.add("hidden");
-  if (addBox) addBox.classList.add("hidden");
-
-  const provKey = findKeyIgnoreCase(wilayahTree, provEl ? provEl.value : "");
-  if (!provKey) {
-    fillSelectOptions(kabEl, "-- Pilih Provinsi terlebih dahulu --", []);
-    kabEl.disabled = true;
-    fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
-    kecEl.disabled = true;
-    return;
-  }
-
-  const kabList = Object.keys(wilayahTree[provKey] || {});
-  fillSelectOptions(
-    kabEl,
-    kabList.length > 0 ? "-- Pilih Kabupaten / Kota --" : "-- Belum ada data Kab/Kota --",
-    kabList
-  );
-  kabEl.disabled = kabList.length === 0;
-
-  fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
-  kecEl.disabled = true;
-
-  if (presetKab) {
-    const kabKey = findKeyIgnoreCase(wilayahTree[provKey], presetKab);
-    if (kabKey) {
-      kabEl.value = kabKey;
-      onWilayahKabupatenChange(prefix, presetKec);
-    }
-  }
-}
-
-function onWilayahKabupatenChange(prefix, presetKec = "") {
-  const provEl = document.getElementById(`${prefix}-provinsi`);
-  const kabEl = document.getElementById(`${prefix}-kabupaten`);
-  const kecEl = document.getElementById(`${prefix}-kota`);
-  const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
-  const addBox = document.getElementById(`${prefix}-add-kec-box`);
-
-  if (addBox) addBox.classList.add("hidden");
-
-  const provKey = findKeyIgnoreCase(wilayahTree, provEl ? provEl.value : "");
-  const kabKey = provKey ? findKeyIgnoreCase(wilayahTree[provKey], kabEl ? kabEl.value : "") : "";
-
-  if (!provKey || !kabKey) {
-    fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
-    kecEl.disabled = true;
-    if (btnAdd) btnAdd.classList.add("hidden");
-    return;
-  }
-
-  const kecList = wilayahTree[provKey][kabKey] || [];
-  fillSelectOptions(
-    kecEl,
-    "-- Pilih Kecamatan --",
-    kecList,
-    { value: ADD_NEW_KEC_VALUE, label: "+ Tambah Kecamatan Baru..." }
-  );
-  kecEl.disabled = false;
-  if (btnAdd) btnAdd.classList.remove("hidden");
-
-  if (presetKec) {
-    const normPreset = String(presetKec).trim().toLowerCase().replace(/\s+/g, " ");
-    const matchedKec = kecList.find(
-      item => item.trim().toLowerCase().replace(/\s+/g, " ") === normPreset
-    );
-    if (matchedKec) {
-      kecEl.value = matchedKec;
-    }
-  }
-}
-
-function onWilayahKecamatanChange(prefix) {
-  const kecEl = document.getElementById(`${prefix}-kota`);
-  if (!kecEl) return;
-
-  if (kecEl.value === ADD_NEW_KEC_VALUE) {
-    toggleAddKecamatanBox(prefix, true);
-  } else {
-    toggleAddKecamatanBox(prefix, false);
-  }
-}
-
-function toggleAddKecamatanBox(prefix, show) {
-  const box = document.getElementById(`${prefix}-add-kec-box`);
-  const input = document.getElementById(`${prefix}-new-kecamatan`);
-  const kecEl = document.getElementById(`${prefix}-kota`);
-  if (!box) return;
-
-  if (show) {
-    box.classList.remove("hidden");
-    if (input) input.focus();
-  } else {
-    box.classList.add("hidden");
-    if (input) input.value = "";
-    if (kecEl && kecEl.value === ADD_NEW_KEC_VALUE) {
-      kecEl.value = "";
-    }
-  }
-}
-
-async function submitNewKecamatan(prefix) {
-  const provEl = document.getElementById(`${prefix}-provinsi`);
-  const kabEl = document.getElementById(`${prefix}-kabupaten`);
-  const inputEl = document.getElementById(`${prefix}-new-kecamatan`);
-  const saveBtn = document.getElementById(`${prefix}-btn-save-kec`);
-
-  const provinsi = provEl ? provEl.value.trim() : "";
-  const kabupaten_kota = kabEl ? kabEl.value.trim() : "";
-  const kota = inputEl ? inputEl.value.trim() : "";
-
-  if (!provinsi || !kabupaten_kota) {
-    alert("Pilih Provinsi dan Kabupaten/Kota terlebih dahulu.");
-    return;
-  }
-  if (kota.length < 2) {
-    alert("Nama kecamatan minimal 2 karakter.");
-    if (inputEl) inputEl.focus();
-    return;
-  }
-
-  const origText = saveBtn ? saveBtn.textContent : "Simpan Kecamatan";
-  if (saveBtn) {
-    saveBtn.disabled = true;
-    saveBtn.textContent = "Menyimpan...";
-  }
-
-  try {
-    const res = await callGAS({
-      action: "addKecamatan",
-      provinsi,
-      kabupaten_kota,
-      kota
-    });
-
-    if (res.status !== "success") {
-      alert(res.message || "Gagal menambahkan kecamatan baru.");
-      return;
-    }
-
-    wilayahTree = res.tree || wilayahTree;
-    wilayahProvinsiList = res.provinsi_list || Object.keys(wilayahTree);
-
-    // Sinkronkan kedua dropdown (auth & edit) dan langsung pilih kecamatan baru
-    const savedProv = res.data.provinsi;
-    const savedKab = res.data.kabupaten_kota;
-    const savedKec = res.data.kota;
-
-    populateProvinsiSelects();
-    document.getElementById(`${prefix}-provinsi`).value = savedProv;
-    onWilayahProvinsiChange(prefix, savedKab, savedKec);
-    toggleAddKecamatanBox(prefix, false);
-
-    alert(res.message);
-  } catch (err) {
-    alert("Gagal terhubung ke server saat menyimpan kecamatan baru.");
-  } finally {
-    if (saveBtn) {
-      saveBtn.disabled = false;
-      saveBtn.textContent = origText;
-    }
-  }
-}
-
-function applyWilayahPreset(prefix, prov, kab, kec) {
-  const provEl = document.getElementById(`${prefix}-provinsi`);
-  if (!provEl) return;
-
-  const provKey = findKeyIgnoreCase(wilayahTree, prov);
-  if (provKey) {
-    provEl.value = provKey;
-    onWilayahProvinsiChange(prefix, kab, kec);
-  } else {
-    provEl.value = "";
-    onWilayahProvinsiChange(prefix);
-  }
-}
-
 function showView(viewName) {
   ["auth", "home", "exam", "result", "stats", "rank"].forEach(v => {
     const el = document.getElementById(`view-${v}`);
@@ -540,7 +579,7 @@ function showView(viewName) {
 }
 
 function navigate(target) {
-  if (isExamActive) return; // Cegah pindah menu jika ujian masih terkunci
+  if (isExamActive) return;
 
   document.querySelectorAll(".bottom-nav button").forEach(b => b.classList.remove("active"));
   const navBtn = document.getElementById(`nav-${target}`);
@@ -560,39 +599,20 @@ function switchAuthTab(mode) {
   document.getElementById("field-nama").classList.toggle("hidden", mode === "login");
   document.getElementById("register-extra-fields").classList.toggle("hidden", mode === "login");
   document.getElementById("btn-auth-submit").textContent = mode === "login" ? "Masuk Sekarang" : "Daftar & Kunci Jenjang";
+
   if (mode === "register" && wilayahProvinsiList.length === 0) {
-  loadWilayahData();
-}
+    loadWilayahData();
+  }
 }
 
 async function handleAuth(e) {
   e.preventDefault();
   const email = document.getElementById("auth-email").value.trim();
-  const password = document.getElementById("auth-password").value.trim();
+  const password = document.getElementById("auth-password").value;
   const nama = document.getElementById("auth-nama").value.trim();
   const jenjang_target = document.getElementById("auth-jenjang").value;
-  const provinsi = document.getElementById("auth-provinsi").value;
+  const provinsi = document.getElementById("auth-provinsi").value.trim();
   const kabupaten = document.getElementById("auth-kabupaten").value.trim();
-const kota = document.getElementById("auth-kota").value.trim();
-
-if (authMode === "register") {
-  if (!nama) {
-    alert("Nama lengkap wajib diisi saat mendaftar.");
-    return;
-  }
-  if (!provinsi) {
-    alert("Silakan pilih Provinsi domisili Anda.");
-    return;
-  }
-  if (!kabupaten) {
-    alert("Silakan pilih Kabupaten / Kota domisili Anda.");
-    return;
-  }
-  if (!kota || kota === ADD_NEW_KEC_VALUE) {
-    alert("Silakan pilih Kecamatan domisili Anda atau tambahkan yang baru.");
-    return;
-  }
-}
   const kota = document.getElementById("auth-kota").value.trim();
 
   if (authMode === "register") {
@@ -600,12 +620,20 @@ if (authMode === "register") {
       alert("Nama lengkap wajib diisi saat mendaftar.");
       return;
     }
+    if (password.length < 6) {
+      alert("Kata sandi minimal 6 karakter.");
+      return;
+    }
     if (!provinsi) {
       alert("Silakan pilih Provinsi domisili Anda.");
       return;
     }
-    if (!kota) {
-      alert("Silakan isi nama Kota / Kecamatan domisili Anda.");
+    if (!kabupaten) {
+      alert("Silakan pilih Kabupaten / Kota domisili Anda.");
+      return;
+    }
+    if (!kota || kota === ADD_NEW_KEC_VALUE) {
+      alert("Silakan pilih Kecamatan domisili Anda atau tambahkan yang baru.");
       return;
     }
   }
@@ -628,11 +656,27 @@ if (authMode === "register") {
       alert(res.message || "Gagal autentikasi.");
     }
   } catch (err) {
-    alert("Koneksi ke server gagal. Pastikan URL GAS sudah benar.");
+    console.error("Gagal autentikasi:", err);
+    alert(`Koneksi ke server gagal: ${err.message || "Pastikan URL GAS sudah benar."}`);
   } finally {
     btn.disabled = false;
     btn.textContent = authMode === "login" ? "Masuk Sekarang" : "Daftar & Kunci Jenjang";
   }
+}
+
+function updateUserLocationSummary() {
+  const descEl = document.getElementById("user-program-desc");
+  if (!descEl || !currentUser) return;
+
+  const locParts = [
+    currentUser.kota,
+    currentUser.kabupaten && currentUser.kabupaten !== "-" ? currentUser.kabupaten : "",
+    currentUser.provinsi
+  ].filter(Boolean);
+
+  descEl.textContent = locParts.length > 0
+    ? `📍 Wilayah: ${locParts.join(", ")}`
+    : "Atur wilayahmu di menu Peringkat untuk mulai bersaing!";
 }
 
 function initLoggedInUI() {
@@ -642,17 +686,7 @@ function initLoggedInUI() {
   document.getElementById("locked-jenjang-label").textContent = LABEL_PROGRAM[jenjangUser] || jenjangUser;
   document.getElementById("header-subtitle").textContent = `Program ${jenjangUser}`;
 
-  const descEl = document.getElementById("user-program-desc");
-  if (descEl) {
-    const locParts = [
-      currentUser.kota,
-      currentUser.kabupaten && currentUser.kabupaten !== "-" ? currentUser.kabupaten : "",
-      currentUser.provinsi
-    ].filter(Boolean);
-    descEl.textContent = locParts.length > 0
-      ? `📍 Wilayah: ${locParts.join(", ")}`
-      : "Atur wilayahmu di menu Peringkat untuk mulai bersaing!";
-  }
+  updateUserLocationSummary();
 
   // Muat hanya mata pelajaran sesuai jenjang akun user
   const mapelSelect = document.getElementById("cfg-mapel");
@@ -707,7 +741,7 @@ function setupChips() {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#chip-jumlah .chip").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
-      selectedJumlah = parseInt(btn.dataset.val);
+      selectedJumlah = parseInt(btn.dataset.val, 10);
       document.getElementById("cfg-waktu").value = Math.ceil(selectedJumlah * 1.5);
     });
   });
@@ -717,9 +751,16 @@ function setupChips() {
 // MULAI & JALANKAN UJIAN
 // ==========================================
 async function startTryOut() {
+  if (!currentUser) return;
+
   const jenjang = currentUser.jenjang_target;
   const mapel = document.getElementById("cfg-mapel").value;
-  const menit = parseInt(document.getElementById("cfg-waktu").value) || 15;
+  const menit = parseInt(document.getElementById("cfg-waktu").value, 10) || 15;
+
+  if (!mapel) {
+    alert("Silakan pilih mata pelajaran terlebih dahulu.");
+    return;
+  }
 
   // Aktifkan fullscreen segera saat tombol diklik agar gesture klik browser tidak kedaluwarsa
   if (SUPPORTS_FULLSCREEN) {
@@ -743,9 +784,17 @@ async function startTryOut() {
       jumlah_soal: selectedJumlah
     });
 
-    if (res.status !== "success" || !res.questions || res.questions.length === 0) {
+    console.log("Respons getQuestions:", { jenjang, mapel, selectedTingkat, res });
+
+    if (res.status !== "success") {
       exitExamFullscreen();
-      alert(`Belum ada soal tersedia pada bank soal ${jenjang} untuk mata pelajaran ${mapel} (${selectedTingkat}).`);
+      alert(`Gagal memuat dari server (${res.status}): ${res.message || "Error tidak diketahui"}`);
+      return;
+    }
+
+    if (!res.questions || res.questions.length === 0) {
+      exitExamFullscreen();
+      alert(`Server merespons sukses, tetapi belum ada soal tersedia pada bank soal ${res.jenjang || jenjang} untuk mata pelajaran ${mapel} (${selectedTingkat}).`);
       return;
     }
 
@@ -754,10 +803,15 @@ async function startTryOut() {
     currentIndex = 0;
     totalDurationSeconds = menit * 60;
     remainingSeconds = totalDurationSeconds;
+    activeExamMeta = {
+      jenjang: res.jenjang || jenjang,
+      mapel,
+      tingkat: selectedTingkat
+    };
 
     // Reset & aktifkan mode anti-kecurangan
     cheatCount = 0;
-    lastViolationTimestamp = Date.now(); // Beri jeda inisialisasi transisi layar penuh
+    lastViolationTimestamp = Date.now();
     isSystemDialogOpen = false;
     isExamActive = true;
     document.body.classList.add("exam-locked");
@@ -782,8 +836,9 @@ async function startTryOut() {
       }
     }, 600);
   } catch (err) {
+    console.error("Gagal memuat soal Try Out:", err);
     exitExamFullscreen();
-    alert("Gagal memuat soal Try Out. Periksa koneksi internet Anda.");
+    alert(`Gagal memuat soal Try Out: ${err.message || "Periksa koneksi internet Anda."}`);
   } finally {
     if (startBtn) {
       startBtn.disabled = false;
@@ -806,28 +861,45 @@ function startCountdown() {
 }
 
 function updateTimerDisplay() {
-  const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
-  const secs = String(remainingSeconds % 60).padStart(2, "0");
+  const safeSecs = Math.max(0, remainingSeconds);
+  const mins = String(Math.floor(safeSecs / 60)).padStart(2, "0");
+  const secs = String(safeSecs % 60).padStart(2, "0");
   document.getElementById("timer-display").textContent = `${mins}:${secs}`;
 }
 
 function renderQuestion() {
   const q = examQuestions[currentIndex];
   const total = examQuestions.length;
+  if (!q) return;
 
   document.getElementById("exam-progress-text").textContent = `Soal ${currentIndex + 1} / ${total}`;
-  document.getElementById("exam-level-badge").textContent = q.tingkat;
+  document.getElementById("exam-level-badge").textContent = q.tingkat || "-";
   document.getElementById("exam-progress-bar").style.width = `${((currentIndex + 1) / total) * 100}%`;
-  document.getElementById("question-text").textContent = q.pertanyaan;
+  document.getElementById("question-text").textContent = String(q.pertanyaan ?? "");
 
   const optContainer = document.getElementById("options-container");
   optContainer.innerHTML = "";
 
+  const opsiObj = q.opsi && typeof q.opsi === "object" ? q.opsi : {};
   ["A", "B", "C", "D", "E"].forEach(key => {
-    if (!q.opsi[key]) return;
+    const val = opsiObj[key];
+    // Tetap tampilkan opsi bernilai angka 0; hanya lewati opsi kosong/null/undefined
+    if (val === "" || val === null || val === undefined) return;
+
     const btn = document.createElement("button");
+    btn.type = "button";
     btn.className = "option-btn" + (userAnswers[q.soal_id] === key ? " selected" : "");
-    btn.innerHTML = `<span class="opt-key">${key}</span><span>${q.opsi[key]}</span>`;
+
+    const keySpan = document.createElement("span");
+    keySpan.className = "opt-key";
+    keySpan.textContent = key;
+
+    const textSpan = document.createElement("span");
+    textSpan.textContent = String(val);
+
+    btn.appendChild(keySpan);
+    btn.appendChild(textSpan);
+
     btn.onclick = () => {
       userAnswers[q.soal_id] = key;
       renderQuestion();
@@ -839,6 +911,7 @@ function renderQuestion() {
   navGrid.innerHTML = "";
   examQuestions.forEach((item, idx) => {
     const nBtn = document.createElement("button");
+    nBtn.type = "button";
     nBtn.className = "nav-num";
     if (userAnswers[item.soal_id]) nBtn.classList.add("answered");
     if (idx === currentIndex) nBtn.classList.add("current");
@@ -884,7 +957,6 @@ function nextQuestion() {
 async function finishTryOut(finishReason = "normal") {
   clearInterval(timerInterval);
 
-  // Matikan kunci anti-kecurangan dan kembalikan layar normal
   isExamActive = false;
   isSystemDialogOpen = false;
   document.body.classList.remove("exam-locked");
@@ -894,7 +966,7 @@ async function finishTryOut(finishReason = "normal") {
 
   exitExamFullscreen();
 
-  const durasiTerpakai = Math.max(0, totalDurationSeconds - remainingSeconds);
+  const durasiTerpakai = Math.max(0, totalDurationSeconds - Math.max(0, remainingSeconds));
 
   let benarCount = 0;
   let totalPoin = 0;
@@ -903,30 +975,32 @@ async function finishTryOut(finishReason = "normal") {
 
   examQuestions.forEach((q, idx) => {
     const ans = userAnswers[q.soal_id] || "-";
+    const kunciStr = String(q.kunci ?? "").trim();
     let isCorrect = false;
     let poinSoal = 0;
 
-    if (q.bobot_opsi) {
-      poinSoal = q.bobot_opsi[ans] || 0;
+    if (isValidBobotOpsi(q.bobot_opsi)) {
+      poinSoal = Number(q.bobot_opsi[ans]) || 0;
       maxPoin += 5;
       totalPoin += poinSoal;
       if (poinSoal === 5) benarCount++;
       isCorrect = poinSoal >= 4;
     } else {
       maxPoin += 1;
-      if (ans === q.kunci) {
+      if (ans !== "-" && ans.toUpperCase() === kunciStr.toUpperCase()) {
         benarCount++;
         totalPoin += 1;
         isCorrect = true;
       }
     }
 
+    const pembahasanText = q.pembahasan ? escapeHtml(q.pembahasan) : "Tidak ada catatan pembahasan.";
     reviewHTML.push(`
       <div class="card">
-        <strong>#${idx + 1} [${q.tingkat}] — ${isCorrect ? "✅ Tepat" : "❌ Perlu Evaluasi"}</strong>
-        <p style="margin:6px 0;font-size:0.9rem;">${q.pertanyaan}</p>
-        <small>Jawabanmu: <b>${ans}</b> | Kunci Terbaik: <b>${q.kunci}</b></small>
-        <p class="muted" style="margin-top:6px;">💡 ${q.pembahasan || "Tidak ada catatan pembahasan."}</p>
+        <strong>#${idx + 1} [${escapeHtml(q.tingkat)}] — ${isCorrect ? "✅ Tepat" : "❌ Perlu Evaluasi"}</strong>
+        <p style="margin:6px 0;font-size:0.9rem;white-space:pre-line;">${escapeHtml(q.pertanyaan)}</p>
+        <small>Jawabanmu: <b>${escapeHtml(ans)}</b> | Kunci Terbaik: <b>${escapeHtml(kunciStr || "-")}</b></small>
+        <p class="muted" style="margin-top:6px;white-space:pre-line;">💡 ${pembahasanText}</p>
       </div>
     `);
   });
@@ -936,7 +1010,6 @@ async function finishTryOut(finishReason = "normal") {
   document.getElementById("res-skor").textContent = skorAkhir;
   document.getElementById("res-summary").textContent = `Benar optimal ${benarCount} dari ${examQuestions.length} soal`;
 
-  // Tampilkan status integritas ujian pada kartu hasil
   const cheatInfoEl = document.getElementById("res-cheat-info");
   if (cheatInfoEl) {
     cheatInfoEl.classList.remove("hidden", "clean", "violated");
@@ -960,19 +1033,30 @@ async function finishTryOut(finishReason = "normal") {
   document.getElementById("review-list").innerHTML = reviewHTML.join("");
   showView("result");
 
-  await callGAS({
-    action: "submitResult",
-    user_id: currentUser.user_id,
-    jenjang: currentUser.jenjang_target,
-    mapel: document.getElementById("cfg-mapel").value,
-    tingkat: selectedTingkat,
-    jumlah_soal: examQuestions.length,
-    benar: benarCount,
-    skor: skorAkhir,
-    durasi_detik: durasiTerpakai,
-    pelanggaran: cheatCount,
-    status_ujian: finishReason
-  });
+  if (!currentUser) return;
+  try {
+    const saveRes = await callGAS({
+      action: "submitResult",
+      user_id: currentUser.user_id,
+      jenjang: activeExamMeta.jenjang || currentUser.jenjang_target,
+      mapel: activeExamMeta.mapel || document.getElementById("cfg-mapel").value,
+      tingkat: activeExamMeta.tingkat || selectedTingkat,
+      jumlah_soal: examQuestions.length,
+      benar: benarCount,
+      skor: skorAkhir,
+      durasi_detik: durasiTerpakai,
+      pelanggaran: cheatCount,
+      status_ujian: finishReason
+    });
+
+    if (saveRes.status !== "success") {
+      console.error("Gagal menyimpan hasil ujian:", saveRes);
+      alert(`Hasil ditampilkan, tetapi gagal disimpan ke server: ${saveRes.message || "Error tidak diketahui"}`);
+    }
+  } catch (err) {
+    console.error("Koneksi gagal saat menyimpan hasil ujian:", err);
+    alert(`Hasil ditampilkan, tetapi gagal dikirim ke server: ${err.message || "Periksa koneksi internet Anda."}`);
+  }
 }
 
 // ==========================================
@@ -980,48 +1064,60 @@ async function finishTryOut(finishReason = "normal") {
 // ==========================================
 async function loadDashboardStats() {
   if (!currentUser) return;
-  const res = await callGAS({ action: "getDashboard", user_id: currentUser.user_id });
-  if (res.status !== "success") return;
+  try {
+    const res = await callGAS({ action: "getDashboard", user_id: currentUser.user_id });
+    if (res.status !== "success" || !res.stats) {
+      console.error("Gagal memuat statistik:", res);
+      return;
+    }
 
-  const s = res.stats;
-  document.getElementById("home-skor-harian").textContent = s.skor_harian;
-  document.getElementById("home-sesi-harian").textContent = `${s.sesi_harian} sesi hari ini`;
-  document.getElementById("home-skor-mingguan").textContent = s.skor_mingguan;
-  document.getElementById("home-sesi-mingguan").textContent = `${s.sesi_mingguan} sesi pekan ini`;
+    const s = res.stats;
+    document.getElementById("home-skor-harian").textContent = s.skor_harian;
+    document.getElementById("home-sesi-harian").textContent = `${s.sesi_harian} sesi hari ini`;
+    document.getElementById("home-skor-mingguan").textContent = s.skor_mingguan;
+    document.getElementById("home-sesi-mingguan").textContent = `${s.sesi_mingguan} sesi pekan ini`;
 
-  document.getElementById("stat-harian").textContent = s.skor_harian;
-  document.getElementById("stat-mingguan").textContent = s.skor_mingguan;
+    document.getElementById("stat-harian").textContent = s.skor_harian;
+    document.getElementById("stat-mingguan").textContent = s.skor_mingguan;
 
-  const progContainer = document.getElementById("progress-mapel-list");
-  const entries = Object.entries(s.progress_mapel);
-  if (entries.length > 0) {
-    progContainer.innerHTML = entries.map(([label, data]) => {
-      const akurasi = data.totalSoal > 0 ? Math.round((data.totalBenar / data.totalSoal) * 100) : 0;
-      return `
-        <div class="prog-item">
-          <div class="prog-head">
-            <span>${label} (${data.sesi}x)</span>
-            <span>${akurasi}%</span>
+    const progContainer = document.getElementById("progress-mapel-list");
+    const entries = Object.entries(s.progress_mapel || {});
+    if (entries.length > 0) {
+      progContainer.innerHTML = entries.map(([label, data]) => {
+        const akurasi = data.totalSoal > 0 ? Math.round((data.totalBenar / data.totalSoal) * 100) : 0;
+        return `
+          <div class="prog-item">
+            <div class="prog-head">
+              <span>${escapeHtml(label)} (${data.sesi}x)</span>
+              <span>${akurasi}%</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" style="width:${akurasi}%"></div>
+            </div>
           </div>
-          <div class="progress-bar-bg">
-            <div class="progress-bar-fill" style="width:${akurasi}%"></div>
-          </div>
-        </div>
-      `;
-    }).join("");
-  }
+        `;
+      }).join("");
+    } else {
+      progContainer.innerHTML = `<p class="muted">Belum ada data latihan.</p>`;
+    }
 
-  const histContainer = document.getElementById("history-list");
-  if (s.riwayat_terbaru.length > 0) {
-    histContainer.innerHTML = s.riwayat_terbaru.map(r => `
-      <div style="padding:8px 0;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;">
-        <div>
-          <strong style="font-size:0.88rem;">${r.mapel} (${r.tingkat})</strong>
-          <small class="muted" style="display:block;">${r.tanggal} • ${r.benar}/${r.jmlSoal} soal</small>
+    const histContainer = document.getElementById("history-list");
+    const riwayat = Array.isArray(s.riwayat_terbaru) ? s.riwayat_terbaru : [];
+    if (riwayat.length > 0) {
+      histContainer.innerHTML = riwayat.map(r => `
+        <div style="padding:8px 0;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;">
+          <div>
+            <strong style="font-size:0.88rem;">${escapeHtml(r.mapel)} (${escapeHtml(r.tingkat)})</strong>
+            <small class="muted" style="display:block;">${escapeHtml(r.tanggal)} • ${r.benar}/${r.jmlSoal} soal${r.status_ujian === "pelanggaran_maksimal" ? " • Diskualifikasi" : ""}</small>
+          </div>
+          <strong style="color:${r.status_ujian === "pelanggaran_maksimal" ? "#dc2626" : "#1e40af"};font-size:1.1rem;">${r.skor}</strong>
         </div>
-        <strong style="color:#1e40af;font-size:1.1rem;">${r.skor}</strong>
-      </div>
-    `).join("");
+      `).join("");
+    } else {
+      histContainer.innerHTML = `<p class="muted">Belum ada riwayat ujian.</p>`;
+    }
+  } catch (err) {
+    console.error("Koneksi gagal saat memuat dashboard:", err);
   }
 }
 
@@ -1036,43 +1132,59 @@ async function toggleRegionEditor() {
       await loadWilayahData();
     }
     applyWilayahPreset("edit", currentUser.provinsi, currentUser.kabupaten, currentUser.kota);
+  } else {
+    toggleAddKecamatanBox("edit", false);
   }
 }
 
 async function saveUserRegion() {
-  const provinsi = document.getElementById("edit-provinsi").value;
-  const kabupaten = document.getElementById("edit-kabupaten").value.trim() || "-";
+  if (!currentUser) return;
+
+  const provinsi = document.getElementById("edit-provinsi").value.trim();
+  const kabupaten = document.getElementById("edit-kabupaten").value.trim();
   const kota = document.getElementById("edit-kota").value.trim();
 
-  if (!provinsi || !kota) {
-    alert("Provinsi dan Kota/Kecamatan wajib diisi.");
+  if (!provinsi || !kabupaten || !kota || kota === ADD_NEW_KEC_VALUE) {
+    alert("Provinsi, Kabupaten/Kota, dan Kecamatan wajib dipilih.");
     return;
   }
 
-  const res = await callGAS({
-    action: "updateRegion",
-    user_id: currentUser.user_id,
-    provinsi,
-    kabupaten,
-    kota
-  });
+  const saveBtn = document.querySelector("#region-editor-card .exam-footer-actions .btn-primary");
+  const origText = saveBtn ? saveBtn.textContent : "Simpan Wilayah";
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Menyimpan...";
+  }
 
-  if (res.status === "success") {
-    currentUser.provinsi = provinsi;
-    currentUser.kabupaten = kabupaten;
-    currentUser.kota = kota;
-    localStorage.setItem("asahin_user", JSON.stringify(currentUser));
-    document.getElementById("region-editor-card").classList.add("hidden");
+  try {
+    const res = await callGAS({
+      action: "updateRegion",
+      user_id: currentUser.user_id,
+      provinsi,
+      kabupaten,
+      kota
+    });
 
-    const descEl = document.getElementById("user-program-desc");
-    if (descEl) {
-      const locParts = [kota, kabupaten !== "-" ? kabupaten : "", provinsi].filter(Boolean);
-      descEl.textContent = `📍 Wilayah: ${locParts.join(", ")}`;
+    if (res.status === "success") {
+      currentUser.provinsi = provinsi;
+      currentUser.kabupaten = kabupaten;
+      currentUser.kota = kota;
+      localStorage.setItem("asahin_user", JSON.stringify(currentUser));
+      document.getElementById("region-editor-card").classList.add("hidden");
+      toggleAddKecamatanBox("edit", false);
+      updateUserLocationSummary();
+      loadLeaderboard();
+    } else {
+      alert(res.message || "Gagal memperbarui wilayah.");
     }
-
-    loadLeaderboard();
-  } else {
-    alert(res.message || "Gagal memperbarui wilayah.");
+  } catch (err) {
+    console.error("Gagal memperbarui wilayah:", err);
+    alert(`Gagal memperbarui wilayah: ${err.message || "Periksa koneksi internet Anda."}`);
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = origText;
+    }
   }
 }
 
@@ -1111,83 +1223,95 @@ async function loadLeaderboard() {
   const listEl = document.getElementById("leaderboard-list");
   listEl.innerHTML = `<p class="muted">Menghitung peringkat wilayah...</p>`;
 
-  const res = await callGAS({
-    action: "getLeaderboard",
-    user_id: currentUser.user_id,
-    scope: selectedRankScope,
-    period: selectedRankPeriod
-  });
+  try {
+    const res = await callGAS({
+      action: "getLeaderboard",
+      user_id: currentUser.user_id,
+      scope: selectedRankScope,
+      period: selectedRankPeriod
+    });
 
-  if (res.status !== "success") {
-    listEl.innerHTML = `<p class="muted">${res.message || "Gagal memuat peringkat."}</p>`;
-    return;
-  }
+    if (res.status !== "success") {
+      listEl.innerHTML = `<p class="muted">${escapeHtml(res.message || "Gagal memuat peringkat.")}</p>`;
+      return;
+    }
 
-  document.getElementById("rank-region-title").textContent = res.region_title;
-  document.getElementById("rank-total-users").textContent = `${res.total_peserta} peserta aktif`;
+    document.getElementById("rank-region-title").textContent = res.region_title;
+    document.getElementById("rank-total-users").textContent = `${res.total_peserta} peserta aktif`;
 
-  if (res.my_rank) {
-    document.getElementById("my-rank-number").textContent = `#${res.my_rank.rank}`;
-    document.getElementById("my-rank-score").textContent = res.my_rank.avgSkor;
-    document.getElementById("my-rank-sessions").textContent = `${res.my_rank.sesi}x`;
-  } else {
-    document.getElementById("my-rank-number").textContent = "#-";
-    document.getElementById("my-rank-score").textContent = "0";
-    document.getElementById("my-rank-sessions").textContent = "0x";
-  }
+    if (res.my_rank) {
+      document.getElementById("my-rank-number").textContent = `#${res.my_rank.rank}`;
+      document.getElementById("my-rank-score").textContent = res.my_rank.avgSkor;
+      document.getElementById("my-rank-sessions").textContent = `${res.my_rank.sesi}x`;
+    } else {
+      document.getElementById("my-rank-number").textContent = "#-";
+      document.getElementById("my-rank-score").textContent = "0";
+      document.getElementById("my-rank-sessions").textContent = "0x";
+    }
 
-  if (res.leaderboard.length === 0) {
-    listEl.innerHTML = `<p class="muted">Belum ada peserta yang menyelesaikan Try Out di cakupan wilayah ini.</p>`;
-    return;
-  }
+    if (!Array.isArray(res.leaderboard) || res.leaderboard.length === 0) {
+      listEl.innerHTML = `<p class="muted">Belum ada peserta yang menyelesaikan Try Out di cakupan wilayah ini.</p>`;
+      return;
+    }
 
-  listEl.innerHTML = res.leaderboard.map((item, idx) => {
-    const pos = idx + 1;
-    const isMe = item.user_id === currentUser.user_id;
-    let medalClass = "";
-    let medalText = pos;
-    if (pos === 1) { medalClass = "top-1"; medalText = "🥇"; }
-    else if (pos === 2) { medalClass = "top-2"; medalText = "🥈"; }
-    else if (pos === 3) { medalClass = "top-3"; medalText = "🥉"; }
+    listEl.innerHTML = res.leaderboard.map((item, idx) => {
+      const pos = idx + 1;
+      const isMe = item.user_id === currentUser.user_id;
+      let medalClass = "";
+      let medalText = pos;
+      if (pos === 1) { medalClass = "top-1"; medalText = "🥇"; }
+      else if (pos === 2) { medalClass = "top-2"; medalText = "🥈"; }
+      else if (pos === 3) { medalClass = "top-3"; medalText = "🥉"; }
 
-    const subLoc = [
-      item.kota,
-      item.kabupaten && item.kabupaten !== "-" ? item.kabupaten : "",
-      item.provinsi
-    ].filter(Boolean).join(" • ");
+      const subLoc = [
+        item.kota,
+        item.kabupaten && item.kabupaten !== "-" ? item.kabupaten : "",
+        item.provinsi
+      ].filter(Boolean).join(" • ");
 
-    return `
-      <div class="rank-row ${isMe ? "is-me" : ""}">
-        <div class="rank-medal ${medalClass}">${medalText}</div>
-        <div class="rank-info">
-          <strong>${item.nama} ${isMe ? "(Kamu)" : ""}</strong>
-          <small>${subLoc || "Wilayah belum diisi"}</small>
+      return `
+        <div class="rank-row ${isMe ? "is-me" : ""}">
+          <div class="rank-medal ${medalClass}">${medalText}</div>
+          <div class="rank-info">
+            <strong>${escapeHtml(item.nama)} ${isMe ? "(Kamu)" : ""}</strong>
+            <small>${escapeHtml(subLoc || "Wilayah belum diisi")}</small>
+          </div>
+          <div class="rank-score-box">
+            <strong>${item.avgSkor}</strong>
+            <small>${item.sesi} try out</small>
+          </div>
         </div>
-        <div class="rank-score-box">
-          <strong>${item.avgSkor}</strong>
-          <small>${item.sesi} try out</small>
-        </div>
-      </div>
-    `;
-  }).join("");
+      `;
+    }).join("");
+  } catch (err) {
+    console.error("Gagal memuat papan peringkat:", err);
+    listEl.innerHTML = `<p class="muted">Gagal memuat peringkat: ${escapeHtml(err.message || "Periksa koneksi internet Anda.")}</p>`;
+  }
 }
 
+// ==========================================
+// KONEKSI API GOOGLE APPS SCRIPT (SAFE JSON)
+// ==========================================
 async function callGAS(payload) {
   const response = await fetch(GAS_API_URL, {
     method: "POST",
     body: JSON.stringify(payload)
   });
-  return await response.json();
+
+  const rawText = await response.text();
+  if (!response.ok) {
+    console.error("HTTP Error dari GAS:", response.status, rawText);
+    throw new Error(`HTTP ${response.status} dari server.`);
+  }
+
+  try {
+    return JSON.parse(rawText);
+  } catch (e) {
+    console.error("Respons GAS bukan JSON valid:", rawText);
+    throw new Error(`HTTP ${response.status}: Respons server bukan JSON valid.`);
+  }
 }
 
-// REGISTRASI SERVICE WORKER PWA
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./sw.js")
-      .catch((err) => console.error("Registrasi Service Worker gagal:", err));
-  });
-}
 // ==========================================
 // GANTI KATA SANDI (HANYA PASSWORD)
 // ==========================================
@@ -1264,9 +1388,21 @@ async function handleChangePassword(e) {
       alert(res.message || "Gagal memperbarui kata sandi.");
     }
   } catch (err) {
-    alert("Koneksi ke server gagal. Coba beberapa saat lagi.");
+    console.error("Gagal mengganti kata sandi:", err);
+    alert(`Koneksi ke server gagal: ${err.message || "Coba beberapa saat lagi."}`);
   } finally {
     btn.disabled = false;
     btn.textContent = "Simpan Sandi";
   }
+}
+
+// ==========================================
+// REGISTRASI SERVICE WORKER PWA
+// ==========================================
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .catch((err) => console.error("Registrasi Service Worker gagal:", err));
+  });
 }
