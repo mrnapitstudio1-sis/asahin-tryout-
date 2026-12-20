@@ -1,4 +1,4 @@
-const CACHE_NAME = "asahin-shell-v5";
+const CACHE_NAME = "asahin-shell-v6";
 const CACHE_PREFIX = "asahin-";
 
 // Aset inti yang disiapkan saat instalasi (tambahkan "./privacy-policy.html" atau ikon jika tersedia)
