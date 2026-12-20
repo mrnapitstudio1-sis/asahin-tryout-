@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e40af" />
+  <meta name="description" content="ASAHIN adalah aplikasi latihan soal dan simulasi Try Out berbasis web untuk SD, SMP, SLTA/UTBK, serta CPNS & Kedinasan dengan papan peringkat wilayah." />
   <title>Tentang ASAHIN - Platform Try Out & Simulasi Ujian</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
@@ -17,6 +18,8 @@
       font-size: 0.82rem;
       font-weight: 600;
       border: 1px solid rgba(255, 255, 255, 0.25);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .about-hero p {
@@ -51,9 +54,10 @@
       align-items: center;
       justify-content: center;
       font-size: 1.2rem;
+      flex-shrink: 0;
     }
 
-    .feature-item h5 {
+    .feature-item h4 {
       font-size: 0.92rem;
       margin-bottom: 3px;
       color: var(--text);
@@ -68,6 +72,11 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
+    }
+    @media (max-width: 360px) {
+      .program-grid {
+        grid-template-columns: 1fr;
+      }
     }
     .program-box {
       background: var(--bg);
@@ -95,10 +104,10 @@
     }
     .step-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
       font-size: 0.85rem;
-      line-height: 1.4;
+      line-height: 1.45;
     }
     .step-num {
       min-width: 26px;
@@ -111,6 +120,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
     .contact-admin-box {
@@ -118,14 +128,19 @@
       border: 1px solid #bfdbfe;
       border-radius: 12px;
       padding: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 4px;
     }
     .contact-admin-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       padding: 6px 0;
+    }
+    .contact-admin-row > div {
+      min-width: 0;
+      flex: 1;
     }
     .contact-admin-row + .contact-admin-row {
       border-top: 1px dashed #cbd5e1;
@@ -140,6 +155,7 @@
     .contact-admin-row strong {
       font-size: 0.92rem;
       color: var(--text);
+      word-break: break-word;
     }
     .btn-wa-admin {
       background: #059669;
@@ -150,6 +166,7 @@
       font-size: 0.78rem;
       font-weight: 700;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .cta-group {
@@ -186,13 +203,13 @@
           <small>Tentang Aplikasi</small>
         </div>
       </div>
-      <a href="index.html" class="btn-back-top">← Masuk / Daftar</a>
+      <a href="index.html" class="btn-back-top">← Kembali</a>
     </header>
 
     <main class="container">
       <!-- HERO PENGENALAN -->
       <div class="hero-card about-hero">
-        <span class="badge-target">Asah Kemampuan & Try Out</span>
+        <span class="badge-target">Asah Kemampuan &amp; Try Out</span>
         <h2>Belajar Terarah, Bersaing Sehat di Wilayahmu</h2>
         <p>
           <strong>ASAHIN</strong> adalah aplikasi latihan soal dan simulasi Try Out berbasis web yang ringan untuk membantu pelajar serta pejuang seleksi ASN/Kedinasan mengukur kesiapan ujian secara terukur.
@@ -201,22 +218,22 @@
 
       <!-- PROGRAM UJIAN YANG DIDUKUNG -->
       <section class="card">
-        <h4 class="section-title">4 Program Ujian Tersedia</h4>
+        <h3 class="section-title">4 Program Ujian Tersedia</h3>
         <div class="program-grid">
           <div class="program-box">
             <strong>🎒 Pelajar SD</strong>
-            <small>Matematika, IPAS, B. Indonesia, B. Inggris, Pendidikan Pancasila.</small>
+            <small>Matematika, IPAS (IPA &amp; IPS), B. Indonesia, B. Inggris, Pendidikan Pancasila, Tes Kemampuan Akademik.</small>
           </div>
           <div class="program-box">
             <strong>📘 Pelajar SMP</strong>
-            <small>Matematika, IPA Terpadu, IPS Terpadu, B. Indonesia, B. Inggris.</small>
+            <small>Matematika, IPA Terpadu, IPS Terpadu, B. Indonesia, B. Inggris, Tes Kemampuan Akademik.</small>
           </div>
           <div class="program-box">
             <strong>🎓 SLTA / UTBK</strong>
-            <small>Penalaran Umum, Kuantitatif, Literasi B. Indonesia & B. Inggris.</small>
+            <small>Penalaran Umum, Pengetahuan Kuantitatif, Literasi B. Indonesia &amp; B. Inggris, Penalaran Matematika, Tes Kemampuan Akademik.</small>
           </div>
           <div class="program-box">
-            <strong>🏛️ CPNS & Kedinasan</strong>
+            <strong>🏛️ CPNS &amp; Kedinasan</strong>
             <small>TWK, TIU, serta TKP dengan sistem pembobotan poin 1–5.</small>
           </div>
         </div>
@@ -224,12 +241,12 @@
 
       <!-- FITUR UNGGULAN -->
       <section class="card">
-        <h4 class="section-title">Fitur Utama ASAHIN</h4>
+        <h3 class="section-title">Fitur Utama ASAHIN</h3>
 
         <div class="feature-item">
           <div class="feature-icon">⏱️</div>
           <div>
-            <h5>Simulasi Try Out Berbatas Waktu</h5>
+            <h4>Simulasi Try Out Berbatas Waktu</h4>
             <p>Atur jumlah soal (10 hingga 100 butir) dan tingkat kesulitan (Mudah, Sedang, Sulit, atau Campuran) lengkap dengan penghitung waktu mundur otomatis.</p>
           </div>
         </div>
@@ -237,7 +254,7 @@
         <div class="feature-item">
           <div class="feature-icon">🔒</div>
           <div>
-            <h5>Mode Layar Penuh & Pengawasan Anti-Kecurangan</h5>
+            <h4>Mode Layar Penuh &amp; Pengawasan Anti-Kecurangan</h4>
             <p>Ujian otomatis dikunci dalam mode layar penuh untuk menjaga kejujuran simulasi. Keluar dari layar penuh, berpindah tab/aplikasi, atau menyalin soal akan tercatat sebagai pelanggaran (maksimal 3 kali sebelum ujian dikumpulkan otomatis).</p>
           </div>
         </div>
@@ -245,7 +262,7 @@
         <div class="feature-item">
           <div class="feature-icon">💡</div>
           <div>
-            <h5>Kunci Jawaban & Pembahasan Langsung</h5>
+            <h4>Kunci Jawaban &amp; Pembahasan Langsung</h4>
             <p>Setelah selesai mengerjakan, skor langsung dihitung beserta evaluasi tiap nomor soal dan pembahasan materinya.</p>
           </div>
         </div>
@@ -253,15 +270,15 @@
         <div class="feature-item">
           <div class="feature-icon">🏆</div>
           <div>
-            <h5>Papan Peringkat Wilayah</h5>
-            <p>Bandingkan skor rata-rata dari sesi ujian yang bersih dengan peserta lain pada jenjang yang sama mulai dari tingkat <strong>Kota/Kecamatan</strong>, <strong>Kabupaten</strong>, <strong>Provinsi</strong>, hingga <strong>Nasional</strong>.</p>
+            <h4>Papan Peringkat Wilayah</h4>
+            <p>Bandingkan skor rata-rata dari sesi ujian yang bersih dengan peserta lain pada jenjang yang sama mulai dari tingkat <strong>Kecamatan</strong>, <strong>Kabupaten/Kota</strong>, <strong>Provinsi</strong>, hingga <strong>Nasional</strong>.</p>
           </div>
         </div>
 
         <div class="feature-item">
           <div class="feature-icon">📊</div>
           <div>
-            <h5>Rekam Kemajuan Harian & Mingguan</h5>
+            <h4>Rekam Kemajuan Harian &amp; Mingguan</h4>
             <p>Pantau akurasi penguasaan tiap mata pelajaran, rata-rata skor harian/mingguan, dan riwayat Try Out secara otomatis.</p>
           </div>
         </div>
@@ -269,7 +286,7 @@
         <div class="feature-item">
           <div class="feature-icon">📱</div>
           <div>
-            <h5>Ringan & Bisa Dipasang di HP (PWA)</h5>
+            <h4>Ringan &amp; Bisa Dipasang di HP (PWA)</h4>
             <p>Dapat ditambahkan langsung ke layar utama ponsel Android maupun iPhone layaknya aplikasi native tanpa memakan ruang penyimpanan besar.</p>
           </div>
         </div>
@@ -277,11 +294,11 @@
 
       <!-- CARA PENGGUNAAN -->
       <section class="card">
-        <h4 class="section-title">Cara Mulai Menggunakan</h4>
+        <h3 class="section-title">Cara Mulai Menggunakan</h3>
         <div class="step-list">
           <div class="step-row">
             <span class="step-num">1</span>
-            <span><strong>Daftar Akun Gratis</strong> dan pilih program jenjang ujian serta domisili wilayahmu.</span>
+            <span><strong>Daftar Akun Gratis</strong>, pilih program jenjang ujian serta domisili wilayahmu, lalu tunggu persetujuan admin sebelum akun aktif untuk masuk.</span>
           </div>
           <div class="step-row">
             <span class="step-num">2</span>
@@ -293,16 +310,16 @@
           </div>
           <div class="step-row">
             <span class="step-num">4</span>
-            <span><strong>Pantau Peringkat</strong> untuk melihat posisimu di Kota, Kabupaten, Provinsi, hingga Nasional.</span>
+            <span><strong>Pantau Peringkat</strong> untuk melihat posisimu di Kecamatan, Kabupaten/Kota, Provinsi, hingga Nasional.</span>
           </div>
         </div>
       </section>
 
       <!-- KONTAK ADMIN APLIKASI -->
       <section class="card">
-        <h4 class="section-title">Kontak Admin Aplikasi</h4>
+        <h3 class="section-title">Kontak Admin Aplikasi</h3>
         <p class="muted" style="margin-bottom: 10px;">
-          Butuh bantuan kendala akun, saran bank soal, atau informasi teknis aplikasi? Hubungi Admin ASAHIN melalui kontak berikut:
+          Butuh bantuan persetujuan akun, kendala teknis, atau saran bank soal? Hubungi Admin ASAHIN melalui kontak berikut:
         </p>
         <div class="contact-admin-box">
           <div class="contact-admin-row">
@@ -317,7 +334,7 @@
           <div class="contact-admin-row">
             <div>
               <small>Email Pengembang (Mr. Napit Studio)</small>
-              <strong><a href="mailto:mrnapitstudio1@gmail.com" style="color:var(--primary);text-decoration:none;">mrnapitstudio1@gmail.com</a></strong>
+              <strong><a href="mailto:mr.napitstudio1@gmail.com" style="color:var(--primary);text-decoration:none;">mr.napitstudio1@gmail.com</a></strong>
             </div>
           </div>
         </div>
@@ -325,7 +342,7 @@
 
       <!-- AJAKAN DAFTAR / MASUK -->
       <section class="card">
-        <h4 class="section-title">Siap Menguji Kemampuanmu?</h4>
+        <h3 class="section-title">Siap Menguji Kemampuanmu?</h3>
         <p class="muted" style="margin-bottom: 12px;">
           Buat akun sekarang untuk menyimpan progres belajarmu dan mulai bersaing di papan peringkat wilayah.
         </p>
