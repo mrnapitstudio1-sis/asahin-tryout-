@@ -55,6 +55,19 @@ const SUPPORTS_FULLSCREEN = !!(
   document.documentElement.msRequestFullscreen
 );
 
+// State Update Service Worker PWA
+const SW_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+let swRegistration = null;
+let hadSwController = ("serviceWorker" in navigator) && Boolean(navigator.serviceWorker.controller);
+let lastActiveSwController = ("serviceWorker" in navigator) ? navigator.serviceWorker.controller : null;
+let promptedSwWorker = null;
+let dismissedSwWorker = null;
+let pendingSwUpdate = null; // { worker, mode: "ready" | "active" }
+let reloadOnSwControllerChange = false;
+let isSwReloading = false;
+let lastSwCheckTimestamp = 0;
+let isSubmittingResult = false;
+
 // ==========================================
 // HELPER UMUM
 // ==========================================
@@ -576,6 +589,8 @@ function showView(viewName) {
     timerBox.classList.add("hidden");
     if (aboutLink) aboutLink.classList.remove("hidden");
   }
+
+  syncSwUpdateBanner();
 }
 
 function navigate(target) {
@@ -1030,6 +1045,8 @@ async function finishTryOut(finishReason = "normal") {
     }
   }
 
+  // Tahan banner update SW sampai skor selesai disimpan ke server
+  if (currentUser) isSubmittingResult = true;
   document.getElementById("review-list").innerHTML = reviewHTML.join("");
   showView("result");
 
@@ -1056,6 +1073,9 @@ async function finishTryOut(finishReason = "normal") {
   } catch (err) {
     console.error("Koneksi gagal saat menyimpan hasil ujian:", err);
     alert(`Hasil ditampilkan, tetapi gagal dikirim ke server: ${err.message || "Periksa koneksi internet Anda."}`);
+  } finally {
+    isSubmittingResult = false;
+    syncSwUpdateBanner();
   }
 }
 
@@ -1397,12 +1417,327 @@ async function handleChangePassword(e) {
 }
 
 // ==========================================
-// REGISTRASI SERVICE WORKER PWA
+// REGISTRASI & HANDLER UPDATE SERVICE WORKER PWA
 // ==========================================
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./sw.js")
-      .catch((err) => console.error("Registrasi Service Worker gagal:", err));
+function injectSwUpdateStyles() {
+  if (document.getElementById("sw-update-style")) return;
+  const style = document.createElement("style");
+  style.id = "sw-update-style";
+  style.textContent = `
+    .sw-update-banner {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+      width: calc(100% - 24px);
+      max-width: 440px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
+      z-index: 9999;
+      font-family: inherit;
+    }
+    .sw-update-banner.no-nav {
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+    .sw-update-banner.hidden {
+      display: none !important;
+    }
+    .sw-update-text {
+      flex: 1;
+      min-width: 0;
+    }
+    .sw-update-text strong {
+      display: block;
+      font-size: 0.85rem;
+      line-height: 1.25;
+      color: #fff;
+    }
+    .sw-update-text small {
+      display: block;
+      font-size: 0.74rem;
+      color: #cbd5e1;
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .sw-update-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .sw-btn-reload,
+    .sw-btn-dismiss {
+      width: auto;
+      white-space: nowrap;
+      border: none;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .sw-btn-reload {
+      background: #2563eb;
+      color: #fff;
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .sw-btn-reload:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .sw-btn-dismiss {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function ensureSwUpdateBanner() {
+  injectSwUpdateStyles();
+  let banner = document.getElementById("sw-update-banner");
+  if (banner) return banner;
+
+  banner = document.createElement("div");
+  banner.id = "sw-update-banner";
+  banner.className = "sw-update-banner hidden";
+  banner.setAttribute("role", "status");
+  banner.setAttribute("aria-live", "polite");
+
+  const textWrap = document.createElement("div");
+  textWrap.className = "sw-update-text";
+
+  const titleEl = document.createElement("strong");
+  titleEl.id = "sw-update-title";
+  titleEl.textContent = "Versi baru ASAHIN tersedia";
+
+  const descEl = document.createElement("small");
+  descEl.id = "sw-update-desc";
+  descEl.textContent = "Muat ulang agar perubahan langsung diterapkan.";
+
+  textWrap.appendChild(titleEl);
+  textWrap.appendChild(descEl);
+
+  const actions = document.createElement("div");
+  actions.className = "sw-update-actions";
+
+  const btnDismiss = document.createElement("button");
+  btnDismiss.type = "button";
+  btnDismiss.className = "sw-btn-dismiss";
+  btnDismiss.textContent = "Nanti";
+  btnDismiss.onclick = () => hideSwUpdateBanner(true);
+
+  const btnReload = document.createElement("button");
+  btnReload.type = "button";
+  btnReload.id = "sw-btn-reload";
+  btnReload.className = "sw-btn-reload";
+  btnReload.textContent = "Muat Ulang";
+  btnReload.onclick = applySwUpdate;
+
+  actions.appendChild(btnDismiss);
+  actions.appendChild(btnReload);
+
+  banner.appendChild(textWrap);
+  banner.appendChild(actions);
+  document.body.appendChild(banner);
+  return banner;
+}
+
+function updateSwBannerOffset() {
+  const banner = document.getElementById("sw-update-banner");
+  if (!banner) return;
+  const bottomNav = document.getElementById("bottom-nav");
+  const hasVisibleNav = bottomNav && !bottomNav.classList.contains("hidden");
+  banner.classList.toggle("no-nav", !hasVisibleNav);
+}
+
+function renderSwUpdateBanner(worker, mode) {
+  const banner = ensureSwUpdateBanner();
+  const titleEl = document.getElementById("sw-update-title");
+  const descEl = document.getElementById("sw-update-desc");
+  const btnReload = document.getElementById("sw-btn-reload");
+
+  if (mode === "active") {
+    titleEl.textContent = "Versi baru ASAHIN sudah aktif";
+    descEl.textContent = "Muat ulang agar tampilan & kode terbaru berjalan.";
+  } else {
+    titleEl.textContent = "Versi baru ASAHIN siap dipasang";
+    descEl.textContent = "Tekan Muat Ulang untuk memperbarui aplikasi.";
+  }
+
+  if (btnReload) {
+    btnReload.disabled = false;
+    btnReload.textContent = "Muat Ulang";
+  }
+
+  promptedSwWorker = worker || promptedSwWorker;
+  updateSwBannerOffset();
+  banner.classList.remove("hidden");
+}
+
+function showOrQueueSwUpdate(worker, mode) {
+  if (worker && worker === dismissedSwWorker) return;
+
+  // Simpan antrean jika ujian aktif atau hasil ujian sedang dikirim ke server
+  if (isExamActive || isSubmittingResult) {
+    pendingSwUpdate = { worker, mode };
+    return;
+  }
+
+  // Jika banner untuk worker yang sama sudah tampil dan kini aktif, cukup perbarui teksnya
+  const existing = document.getElementById("sw-update-banner");
+  if (worker && worker === promptedSwWorker && existing && !existing.classList.contains("hidden")) {
+    if (mode === "active") renderSwUpdateBanner(worker, "active");
+    return;
+  }
+
+  pendingSwUpdate = null;
+  renderSwUpdateBanner(worker, mode);
+}
+
+function syncSwUpdateBanner() {
+  updateSwBannerOffset();
+
+  if (isExamActive || isSubmittingResult) {
+    const banner = document.getElementById("sw-update-banner");
+    if (banner) banner.classList.add("hidden");
+    return;
+  }
+
+  if (pendingSwUpdate) {
+    const { worker, mode } = pendingSwUpdate;
+    pendingSwUpdate = null;
+    if (worker !== dismissedSwWorker) {
+      renderSwUpdateBanner(worker, mode);
+    }
+  }
+}
+
+function hideSwUpdateBanner(markDismissed = false) {
+  const banner = document.getElementById("sw-update-banner");
+  if (banner) banner.classList.add("hidden");
+  if (markDismissed && promptedSwWorker) {
+    dismissedSwWorker = promptedSwWorker;
+  }
+}
+
+function applySwUpdate() {
+  if (isExamActive || isSubmittingResult) {
+    alert("Tunggu sampai sesi ujian dan penyimpanan hasil selesai terlebih dahulu.");
+    return;
+  }
+
+  const btnReload = document.getElementById("sw-btn-reload");
+  if (btnReload) {
+    btnReload.disabled = true;
+    btnReload.textContent = "Memuat...";
+  }
+
+  // Jika ada worker baru yang masih menunggu (tanpa skipWaiting otomatis)
+  if (swRegistration && swRegistration.waiting) {
+    reloadOnSwControllerChange = true;
+    swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+
+    // Pengaman bila event controllerchange tidak kunjung terpicu
+    setTimeout(() => {
+      if (!isSwReloading) {
+        isSwReloading = true;
+        window.location.reload();
+      }
+    }, 2500);
+    return;
+  }
+
+  // Jika worker baru sudah aktif (alur normal asahin-shell-v4)
+  if (!isSwReloading) {
+    isSwReloading = true;
+    window.location.reload();
+  }
+}
+
+function checkSwUpdateNow() {
+  if (!swRegistration || isExamActive) return;
+  const now = Date.now();
+  if (now - lastSwCheckTimestamp < SW_CHECK_INTERVAL_MS) return;
+  lastSwCheckTimestamp = now;
+  swRegistration.update().catch(() => {});
+}
+
+function registerAsahinServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+
+  // Terjadi saat SW baru mengambil alih halaman aktif (clients.claim)
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const activeController = navigator.serviceWorker.controller;
+
+    // Abaikan klaim pertama kali saat pengguna baru pertama membuka aplikasi
+    if (!hadSwController) {
+      hadSwController = true;
+      lastActiveSwController = activeController;
+      return;
+    }
+
+    if (reloadOnSwControllerChange) {
+      if (!isExamActive && !isSubmittingResult && !isSwReloading) {
+        isSwReloading = true;
+        window.location.reload();
+      }
+      return;
+    }
+
+    if (activeController && activeController !== lastActiveSwController) {
+      lastActiveSwController = activeController;
+      showOrQueueSwUpdate(activeController, "active");
+    }
+  });
+
+  window.addEventListener("load", async () => {
+    try {
+      swRegistration = await navigator.serviceWorker.register("./sw.js", {
+        updateViaCache: "none"
+      });
+      lastSwCheckTimestamp = Date.now();
+
+      // Cek jika saat halaman dibuka sudah ada worker baru menunggu aktivasi
+      if (swRegistration.waiting && navigator.serviceWorker.controller) {
+        showOrQueueSwUpdate(swRegistration.waiting, "ready");
+      }
+
+      // Pantau saat browser mengunduh versi sw.js baru
+      swRegistration.addEventListener("updatefound", () => {
+        const newWorker = swRegistration.installing;
+        if (!newWorker) return;
+
+        newWorker.addEventListener("statechange", () => {
+          if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+            showOrQueueSwUpdate(newWorker, "ready");
+          }
+        });
+      });
+
+      // Cek ulang pembaruan di server setiap kali aplikasi dibuka
+      swRegistration.update().catch(() => {});
+    } catch (err) {
+      console.error("Registrasi Service Worker gagal:", err);
+    }
+  });
+
+  // Cek pembaruan secara berkala saat pengguna kembali membuka tab/aplikasi
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      checkSwUpdateNow();
+    }
   });
 }
+
+registerAsahinServiceWorker();
