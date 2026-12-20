@@ -31,6 +31,10 @@ let selectedTingkat = "Campuran";
 let selectedJumlah = 10;
 let selectedRankScope = "kota";
 let selectedRankPeriod = "semua";
+// State Database Wilayah Dinamis
+const ADD_NEW_KEC_VALUE = "__ADD_NEW_KEC__";
+let wilayahTree = {};
+let wilayahProvinsiList = [];
 
 // State Ujian Aktif
 let examQuestions = [];
@@ -55,7 +59,7 @@ const SUPPORTS_FULLSCREEN = !!(
 
 // INISIALISASI APLIKASI
 document.addEventListener("DOMContentLoaded", () => {
-  populateProvinsiSelects();
+  loadWilayahData();
   setupChips();
   setupRankFilters();
   setupAntiCheatListeners();
@@ -234,13 +238,278 @@ function setupAntiCheatListeners() {
 // ==========================================
 // NAVIGASI & TAMPILAN
 // ==========================================
-function populateProvinsiSelects() {
-  ["auth-provinsi", "edit-provinsi"].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.innerHTML = `<option value="">-- Pilih Provinsi --</option>` +
-      PROVINSI_INDONESIA.map(p => `<option value="${p}">${p}</option>`).join("");
+function findKeyIgnoreCase(obj, target) {
+  if (!obj || !target) return "";
+  const normTarget = String(target).trim().toLowerCase().replace(/\s+/g, " ");
+  return Object.keys(obj).find(
+    k => k.trim().toLowerCase().replace(/\s+/g, " ") === normTarget
+  ) || "";
+}
+
+function fillSelectOptions(selectEl, placeholder, items, extraOption = null) {
+  if (!selectEl) return;
+  selectEl.innerHTML = "";
+
+  const ph = document.createElement("option");
+  ph.value = "";
+  ph.textContent = placeholder;
+  selectEl.appendChild(ph);
+
+  items.forEach(item => {
+    const opt = document.createElement("option");
+    opt.value = item;
+    opt.textContent = item;
+    selectEl.appendChild(opt);
   });
+
+  if (extraOption) {
+    const extra = document.createElement("option");
+    extra.value = extraOption.value;
+    extra.textContent = extraOption.label;
+    selectEl.appendChild(extra);
+  }
+}
+
+function populateProvinsiSelects(prefixTarget = null) {
+  const prefixes = prefixTarget ? [prefixTarget] : ["auth", "edit"];
+  prefixes.forEach(prefix => {
+    const provEl = document.getElementById(`${prefix}-provinsi`);
+    const kabEl = document.getElementById(`${prefix}-kabupaten`);
+    const kecEl = document.getElementById(`${prefix}-kota`);
+    const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
+    const addBox = document.getElementById(`${prefix}-add-kec-box`);
+    if (!provEl) return;
+
+    const currentVal = provEl.value;
+    if (wilayahProvinsiList.length === 0) {
+      fillSelectOptions(provEl, "-- Data Wilayah belum tersedia --", []);
+    } else {
+      fillSelectOptions(provEl, "-- Pilih Provinsi --", wilayahProvinsiList);
+    }
+
+    const matchedProv = findKeyIgnoreCase(wilayahTree, currentVal);
+    if (matchedProv) {
+      provEl.value = matchedProv;
+    } else {
+      if (kabEl) {
+        fillSelectOptions(kabEl, "-- Pilih Provinsi terlebih dahulu --", []);
+        kabEl.disabled = true;
+      }
+      if (kecEl) {
+        fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+        kecEl.disabled = true;
+      }
+      if (btnAdd) btnAdd.classList.add("hidden");
+      if (addBox) addBox.classList.add("hidden");
+    }
+  });
+}
+
+async function loadWilayahData() {
+  try {
+    const res = await callGAS({ action: "getWilayah" });
+    if (res.status === "success" && res.tree) {
+      wilayahTree = res.tree;
+      wilayahProvinsiList = res.provinsi_list || Object.keys(res.tree);
+      populateProvinsiSelects();
+    } else {
+      ["auth", "edit"].forEach(prefix => {
+        const el = document.getElementById(`${prefix}-provinsi`);
+        fillSelectOptions(el, "-- Gagal memuat wilayah --", []);
+      });
+    }
+  } catch (err) {
+    console.error("Gagal memuat database Wilayah:", err);
+    ["auth", "edit"].forEach(prefix => {
+      const el = document.getElementById(`${prefix}-provinsi`);
+      fillSelectOptions(el, "-- Koneksi wilayah gagal --", []);
+    });
+  }
+}
+
+function onWilayahProvinsiChange(prefix, presetKab = "", presetKec = "") {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  const kabEl = document.getElementById(`${prefix}-kabupaten`);
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
+  const addBox = document.getElementById(`${prefix}-add-kec-box`);
+
+  if (btnAdd) btnAdd.classList.add("hidden");
+  if (addBox) addBox.classList.add("hidden");
+
+  const provKey = findKeyIgnoreCase(wilayahTree, provEl ? provEl.value : "");
+  if (!provKey) {
+    fillSelectOptions(kabEl, "-- Pilih Provinsi terlebih dahulu --", []);
+    kabEl.disabled = true;
+    fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+    kecEl.disabled = true;
+    return;
+  }
+
+  const kabList = Object.keys(wilayahTree[provKey] || {});
+  fillSelectOptions(
+    kabEl,
+    kabList.length > 0 ? "-- Pilih Kabupaten / Kota --" : "-- Belum ada data Kab/Kota --",
+    kabList
+  );
+  kabEl.disabled = kabList.length === 0;
+
+  fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+  kecEl.disabled = true;
+
+  if (presetKab) {
+    const kabKey = findKeyIgnoreCase(wilayahTree[provKey], presetKab);
+    if (kabKey) {
+      kabEl.value = kabKey;
+      onWilayahKabupatenChange(prefix, presetKec);
+    }
+  }
+}
+
+function onWilayahKabupatenChange(prefix, presetKec = "") {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  const kabEl = document.getElementById(`${prefix}-kabupaten`);
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  const btnAdd = document.getElementById(`${prefix}-btn-add-kec`);
+  const addBox = document.getElementById(`${prefix}-add-kec-box`);
+
+  if (addBox) addBox.classList.add("hidden");
+
+  const provKey = findKeyIgnoreCase(wilayahTree, provEl ? provEl.value : "");
+  const kabKey = provKey ? findKeyIgnoreCase(wilayahTree[provKey], kabEl ? kabEl.value : "") : "";
+
+  if (!provKey || !kabKey) {
+    fillSelectOptions(kecEl, "-- Pilih Kabupaten/Kota terlebih dahulu --", []);
+    kecEl.disabled = true;
+    if (btnAdd) btnAdd.classList.add("hidden");
+    return;
+  }
+
+  const kecList = wilayahTree[provKey][kabKey] || [];
+  fillSelectOptions(
+    kecEl,
+    "-- Pilih Kecamatan --",
+    kecList,
+    { value: ADD_NEW_KEC_VALUE, label: "+ Tambah Kecamatan Baru..." }
+  );
+  kecEl.disabled = false;
+  if (btnAdd) btnAdd.classList.remove("hidden");
+
+  if (presetKec) {
+    const normPreset = String(presetKec).trim().toLowerCase().replace(/\s+/g, " ");
+    const matchedKec = kecList.find(
+      item => item.trim().toLowerCase().replace(/\s+/g, " ") === normPreset
+    );
+    if (matchedKec) {
+      kecEl.value = matchedKec;
+    }
+  }
+}
+
+function onWilayahKecamatanChange(prefix) {
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  if (!kecEl) return;
+
+  if (kecEl.value === ADD_NEW_KEC_VALUE) {
+    toggleAddKecamatanBox(prefix, true);
+  } else {
+    toggleAddKecamatanBox(prefix, false);
+  }
+}
+
+function toggleAddKecamatanBox(prefix, show) {
+  const box = document.getElementById(`${prefix}-add-kec-box`);
+  const input = document.getElementById(`${prefix}-new-kecamatan`);
+  const kecEl = document.getElementById(`${prefix}-kota`);
+  if (!box) return;
+
+  if (show) {
+    box.classList.remove("hidden");
+    if (input) input.focus();
+  } else {
+    box.classList.add("hidden");
+    if (input) input.value = "";
+    if (kecEl && kecEl.value === ADD_NEW_KEC_VALUE) {
+      kecEl.value = "";
+    }
+  }
+}
+
+async function submitNewKecamatan(prefix) {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  const kabEl = document.getElementById(`${prefix}-kabupaten`);
+  const inputEl = document.getElementById(`${prefix}-new-kecamatan`);
+  const saveBtn = document.getElementById(`${prefix}-btn-save-kec`);
+
+  const provinsi = provEl ? provEl.value.trim() : "";
+  const kabupaten_kota = kabEl ? kabEl.value.trim() : "";
+  const kota = inputEl ? inputEl.value.trim() : "";
+
+  if (!provinsi || !kabupaten_kota) {
+    alert("Pilih Provinsi dan Kabupaten/Kota terlebih dahulu.");
+    return;
+  }
+  if (kota.length < 2) {
+    alert("Nama kecamatan minimal 2 karakter.");
+    if (inputEl) inputEl.focus();
+    return;
+  }
+
+  const origText = saveBtn ? saveBtn.textContent : "Simpan Kecamatan";
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Menyimpan...";
+  }
+
+  try {
+    const res = await callGAS({
+      action: "addKecamatan",
+      provinsi,
+      kabupaten_kota,
+      kota
+    });
+
+    if (res.status !== "success") {
+      alert(res.message || "Gagal menambahkan kecamatan baru.");
+      return;
+    }
+
+    wilayahTree = res.tree || wilayahTree;
+    wilayahProvinsiList = res.provinsi_list || Object.keys(wilayahTree);
+
+    // Sinkronkan kedua dropdown (auth & edit) dan langsung pilih kecamatan baru
+    const savedProv = res.data.provinsi;
+    const savedKab = res.data.kabupaten_kota;
+    const savedKec = res.data.kota;
+
+    populateProvinsiSelects();
+    document.getElementById(`${prefix}-provinsi`).value = savedProv;
+    onWilayahProvinsiChange(prefix, savedKab, savedKec);
+    toggleAddKecamatanBox(prefix, false);
+
+    alert(res.message);
+  } catch (err) {
+    alert("Gagal terhubung ke server saat menyimpan kecamatan baru.");
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = origText;
+    }
+  }
+}
+
+function applyWilayahPreset(prefix, prov, kab, kec) {
+  const provEl = document.getElementById(`${prefix}-provinsi`);
+  if (!provEl) return;
+
+  const provKey = findKeyIgnoreCase(wilayahTree, prov);
+  if (provKey) {
+    provEl.value = provKey;
+    onWilayahProvinsiChange(prefix, kab, kec);
+  } else {
+    provEl.value = "";
+    onWilayahProvinsiChange(prefix);
+  }
 }
 
 function showView(viewName) {
@@ -291,6 +560,9 @@ function switchAuthTab(mode) {
   document.getElementById("field-nama").classList.toggle("hidden", mode === "login");
   document.getElementById("register-extra-fields").classList.toggle("hidden", mode === "login");
   document.getElementById("btn-auth-submit").textContent = mode === "login" ? "Masuk Sekarang" : "Daftar & Kunci Jenjang";
+  if (mode === "register" && wilayahProvinsiList.length === 0) {
+  loadWilayahData();
+}
 }
 
 async function handleAuth(e) {
@@ -300,7 +572,27 @@ async function handleAuth(e) {
   const nama = document.getElementById("auth-nama").value.trim();
   const jenjang_target = document.getElementById("auth-jenjang").value;
   const provinsi = document.getElementById("auth-provinsi").value;
-  const kabupaten = document.getElementById("auth-kabupaten").value.trim() || "-";
+  const kabupaten = document.getElementById("auth-kabupaten").value.trim();
+const kota = document.getElementById("auth-kota").value.trim();
+
+if (authMode === "register") {
+  if (!nama) {
+    alert("Nama lengkap wajib diisi saat mendaftar.");
+    return;
+  }
+  if (!provinsi) {
+    alert("Silakan pilih Provinsi domisili Anda.");
+    return;
+  }
+  if (!kabupaten) {
+    alert("Silakan pilih Kabupaten / Kota domisili Anda.");
+    return;
+  }
+  if (!kota || kota === ADD_NEW_KEC_VALUE) {
+    alert("Silakan pilih Kecamatan domisili Anda atau tambahkan yang baru.");
+    return;
+  }
+}
   const kota = document.getElementById("auth-kota").value.trim();
 
   if (authMode === "register") {
@@ -736,13 +1028,14 @@ async function loadDashboardStats() {
 // ==========================================
 // EDITOR WILAYAH & PAPAN PERINGKAT (LEADERBOARD)
 // ==========================================
-function toggleRegionEditor() {
+async function toggleRegionEditor() {
   const card = document.getElementById("region-editor-card");
   card.classList.toggle("hidden");
   if (!card.classList.contains("hidden") && currentUser) {
-    document.getElementById("edit-provinsi").value = currentUser.provinsi || "";
-    document.getElementById("edit-kabupaten").value = currentUser.kabupaten || "";
-    document.getElementById("edit-kota").value = currentUser.kota || "";
+    if (wilayahProvinsiList.length === 0) {
+      await loadWilayahData();
+    }
+    applyWilayahPreset("edit", currentUser.provinsi, currentUser.kabupaten, currentUser.kota);
   }
 }
 
