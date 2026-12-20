@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1e40af" />
+  <meta name="description" content="Kebijakan Privasi aplikasi ASAHIN oleh Mr. Napit Studio mengenai pengumpulan, penggunaan, keamanan, dan penghapusan data pengguna." />
   <title>Kebijakan Privasi - ASAHIN</title>
   <style>
     :root {
@@ -14,18 +15,21 @@
       --muted: #64748b;
       --border: #e2e8f0;
     }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+
     body {
       background: var(--bg);
       color: var(--text);
       line-height: 1.65;
       padding: 20px 16px 48px;
     }
+
     .wrapper {
       max-width: 720px;
       margin: 0 auto;
@@ -35,35 +39,66 @@
       padding: 28px 24px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
+
     header {
       border-bottom: 1px solid var(--border);
       padding-bottom: 16px;
       margin-bottom: 24px;
     }
+
     h1 {
       color: var(--primary);
       font-size: 1.5rem;
+      line-height: 1.3;
       margin-bottom: 4px;
     }
+
     .updated {
       font-size: 0.85rem;
       color: var(--muted);
     }
+
     h2 {
       font-size: 1.1rem;
       color: #0f172a;
       margin-top: 22px;
       margin-bottom: 8px;
     }
+
     p, li {
       font-size: 0.94rem;
       color: #334155;
       margin-bottom: 10px;
+      overflow-wrap: break-word;
     }
+
     ul {
       padding-left: 20px;
       margin-bottom: 12px;
     }
+
+    code {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: #0f172a;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      word-break: break-word;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    a:hover,
+    a:focus-visible {
+      text-decoration: underline;
+    }
+
     .box-info {
       background: #eff6ff;
       border-left: 4px solid var(--primary);
@@ -71,18 +106,42 @@
       border-radius: 8px;
       margin: 14px 0;
     }
-    .contact-list a {
-      color: var(--primary);
-      text-decoration: none;
-      font-weight: 600;
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
     }
+
     .back-link {
       display: inline-block;
-      margin-top: 20px;
       color: var(--primary);
       text-decoration: none;
       font-weight: 600;
       font-size: 0.9rem;
+    }
+
+    .secondary-link {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    @media (max-width: 480px) {
+      .wrapper {
+        padding: 20px 16px;
+      }
+      h1 {
+        font-size: 1.32rem;
+      }
+      p, li {
+        font-size: 0.9rem;
+      }
     }
   </style>
 </head>
@@ -98,21 +157,21 @@
     </p>
 
     <h2>1. Informasi yang Kami Kumpulkan</h2>
-    <p>Untuk menjalankan fitur akun pengguna, penilaian otomatis, papan peringkat wilayah, dan pelacakan kemajuan belajar, Kami mengumpulkan data berikut:</p>
+    <p>Untuk menjalankan fitur akun pengguna, verifikasi pendaftaran, penilaian otomatis, papan peringkat wilayah, dan pelacakan kemajuan belajar, Kami mengumpulkan data berikut:</p>
     <ul>
-      <li><strong>Informasi Akun &amp; Domisili:</strong> Nama lengkap, alamat email, kata sandi akun aplikasi, pilihan jenjang target belajar (SD, SMP, SLTA, atau CPNS &amp; Kedinasan), serta data wilayah domisili (Provinsi, Kabupaten, dan Kota/Kecamatan).</li>
+      <li><strong>Informasi Akun, Status &amp; Domisili:</strong> Nama lengkap, alamat email, kata sandi akun aplikasi, pilihan jenjang target belajar (SD, SMP, SLTA, atau CPNS &amp; Kedinasan), data wilayah domisili (Provinsi, Kabupaten/Kota, dan Kecamatan, termasuk nama kecamatan baru apabila ditambahkan pengguna), serta status persetujuan akun (menunggu persetujuan, aktif, atau ditolak) beserta waktu pendaftaran dan pembaruan statusnya.</li>
       <li><strong>Data Aktivitas &amp; Hasil Belajar:</strong> Riwayat pengerjaan Try Out, mata pelajaran yang dipilih, tingkat kesulitan soal, jumlah jawaban benar, skor harian, skor mingguan, dan durasi pengerjaan ujian.</li>
       <li><strong>Log Integritas Sesi Ujian:</strong> Pencatatan teknis selama mode layar penuh aktif, berupa jumlah kejadian keluar dari layar penuh atau perpindahan fokus tab/aplikasi serta status penyelesaian ujian (selesai normal, waktu habis, atau dihentikan otomatis karena melampaui batas pelanggaran). Aplikasi <strong>tidak</strong> merekam kamera, mikrofon, maupun mengakses file pribadi di perangkat Anda.</li>
-      <li><strong>Penyimpanan Lokal Perangkat (LocalStorage &amp; Cache):</strong> Data sesi masuk (<em>login</em>) dan aset antarmuka aplikasi disimpan secara lokal di perangkat Anda agar aplikasi dapat dimuat dengan cepat.</li>
+      <li><strong>Penyimpanan Lokal Perangkat (LocalStorage &amp; Cache):</strong> Data sesi masuk (<em>login</em>) serta aset antarmuka aplikasi disimpan secara lokal di perangkat Anda agar sesi tetap terjaga dan aplikasi dapat dimuat dengan cepat.</li>
     </ul>
 
     <h2>2. Tujuan Penggunaan Data</h2>
     <p>Data yang dikumpulkan digunakan semata-mata untuk:</p>
     <ul>
-      <li>Mengautentikasi akun dan menjaga sesi masuk pengguna.</li>
+      <li>Mengautentikasi akun, memverifikasi serta menyetujui pendaftaran pengguna baru oleh admin, dan menjaga sesi masuk pengguna.</li>
       <li>Menyajikan paket soal yang sesuai dengan jenjang dan kategori ujian pilihan pengguna.</li>
       <li>Menghitung serta menampilkan statistik skor harian, skor mingguan, dan grafik kemajuan penguasaan materi.</li>
-      <li>Menjaga objektivitas simulasi Try Out melalui mode layar penuh dan menyusun papan peringkat wilayah yang adil.</li>
+      <li>Menjaga objektivitas simulasi Try Out melalui mode layar penuh dan menyusun papan peringkat wilayah yang adil (pada papan peringkat hanya ditampilkan nama, jenjang, wilayah domisili, skor rata-rata, dan jumlah sesi Try Out; <strong>email dan kata sandi tidak ditampilkan</strong> kepada peserta lain).</li>
       <li>Meningkatkan kualitas bank soal dan stabilitas teknis aplikasi.</li>
     </ul>
     <p>Kami <strong>tidak menjual, menyewakan, atau memperdagangkan</strong> data pribadi pengguna kepada pihak ketiga mana pun.</p>
@@ -120,13 +179,13 @@
     <h2>3. Penyimpanan &amp; Infrastruktur Pihak Ketiga</h2>
     <p>Aplikasi ASAHIN memanfaatkan layanan infrastruktur pihak ketiga yang tepercaya untuk memproses dan menyimpan data secara aman:</p>
     <ul>
-      <li><strong>Google Apps Script &amp; Google Sheets:</strong> Digunakan sebagai layanan <em>backend</em> dan basis data terproteksi untuk menyimpan profil akun serta riwayat nilai Try Out pengguna.</li>
+      <li><strong>Google Apps Script &amp; Google Sheets:</strong> Digunakan sebagai layanan <em>backend</em> dan basis data terproteksi untuk menyimpan profil akun, status persetujuan, daftar wilayah, serta riwayat nilai Try Out pengguna.</li>
       <li><strong>GitHub Pages:</strong> Digunakan untuk menyajikan antarmuka aplikasi web progresif melalui koneksi terenkripsi HTTPS.</li>
     </ul>
 
     <h2>4. Privasi Pengguna Pelajar (SD, SMP, dan SLTA)</h2>
     <p>
-      Aplikasi ASAHIN menyediakan materi latihan akademik untuk pelajar tingkat SD, SMP, dan SLTA. Kami hanya mengumpulkan informasi minimal yang diperlukan untuk mencatat skor latihan dan peringkat belajar. Bagi pengguna di bawah usia 13 tahun, pendaftaran dan penggunaan aplikasi disarankan dilakukan dengan sepengetahuan serta pendampingan orang tua atau wali.
+      Aplikasi ASAHIN menyediakan materi latihan akademik untuk pelajar tingkat SD, SMP, dan SLTA. Kami hanya mengumpulkan informasi minimal yang diperlukan untuk verifikasi akun, pencatatan skor latihan, dan peringkat belajar. Bagi pengguna di bawah usia 13 tahun, pendaftaran dan penggunaan aplikasi disarankan dilakukan dengan sepengetahuan serta pendampingan orang tua atau wali.
     </p>
 
     <h2>5. Hak Pengguna &amp; Penghapusan Akun / Data</h2>
@@ -137,14 +196,14 @@
     </div>
     <p>Untuk mengajukan penghapusan akun dan data secara permanen:</p>
     <ul>
-      <li>Kirimkan email ke <strong>mrnapitstudio1@gmail.com</strong> dengan subjek: <code>Permintaan Hapus Akun ASAHIN</code>, atau hubungi Admin melalui WhatsApp/Telepon di <strong>082374217898</strong>.</li>
-      <li>Sertakan alamat email yang terdaftar pada aplikasi.</li>
-      <li>Permintaan akan diproses dan seluruh data akun beserta riwayat nilai akan dihapus dari basis data Kami selambat-lambatnya dalam <strong>7 hari kerja</strong>.</li>
+      <li>Kirimkan email ke <a href="mailto:mr.napitstudio1@gmail.com">mr.napitstudio1@gmail.com</a> dengan subjek: <code>Permintaan Hapus Akun ASAHIN</code>, atau hubungi Admin melalui WhatsApp/Telepon di <a href="https://wa.me/6282374217898" target="_blank" rel="noopener noreferrer">082374217898</a>.</li>
+      <li>Sertakan alamat email yang terdaftar pada aplikasi untuk proses verifikasi kepemilikan akun.</li>
+      <li>Permintaan akan diproses dan seluruh data profil akun, status pendaftaran, serta riwayat nilai Anda akan dihapus dari basis data Kami selambat-lambatnya dalam <strong>7 hari kerja</strong>. Anda juga dapat keluar dari aplikasi (<em>logout</em>) untuk menghapus sesi lokal di perangkat Anda.</li>
     </ul>
 
     <h2>6. Keamanan Data</h2>
     <p>
-      Seluruh komunikasi antara aplikasi dan server menggunakan protokol enkripsi standar industri (HTTPS/TLS). Pengguna disarankan menggunakan kata sandi unik yang berbeda dari kata sandi email utama Anda.
+      Seluruh komunikasi antara aplikasi dan server menggunakan protokol enkripsi standar industri (HTTPS/TLS). Pengguna disarankan menggunakan kata sandi unik yang berbeda dari kata sandi email utama Anda serta tidak membagikan akses perangkat saat sedang masuk ke akun.
     </p>
 
     <h2>7. Hubungi Kami</h2>
@@ -153,10 +212,13 @@
     </p>
     <ul class="contact-list">
       <li><strong>Telepon / WhatsApp Admin:</strong> <a href="https://wa.me/6282374217898" target="_blank" rel="noopener noreferrer">082374217898</a> (<a href="tel:082374217898">Panggil Langsung</a>)</li>
-      <li><strong>Email Pengembang:</strong> <a href="mailto:mrnapitstudio1@gmail.com">mrnapitstudio1@gmail.com</a></li>
+      <li><strong>Email Pengembang (Mr. Napit Studio):</strong> <a href="mailto:mr.napitstudio1@gmail.com">mr.napitstudio1@gmail.com</a></li>
     </ul>
 
-    <a href="./index.html" class="back-link">&larr; Kembali ke Aplikasi ASAHIN</a>
+    <div class="footer-links">
+      <a href="./index.html" class="back-link">&larr; Kembali ke Aplikasi ASAHIN</a>
+      <a href="./tentang.html" class="secondary-link">Tentang ASAHIN</a>
+    </div>
   </div>
 </body>
 </html>
