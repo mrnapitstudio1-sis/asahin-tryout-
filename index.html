@@ -27,7 +27,7 @@
     <main id="view-auth" class="container">
       <div class="hero-card">
         <h2>Siap Tembus Ujian Impian?</h2>
-        <p>Asah kemampuanmu dan bersaing di peringkat wilayahmu mulai dari tingkat Kota hingga Nasional.</p>
+        <p>Asah kemampuanmu dan bersaing di peringkat wilayahmu mulai dari tingkat Kecamatan hingga Nasional.</p>
         <a href="tentang.html" style="display:inline-block;margin-top:12px;background:#fff;color:#1e40af;text-decoration:none;padding:8px 14px;border-radius:10px;font-size:0.82rem;font-weight:700;">
           📖 Pelajari Fitur & Cara Kerja Aplikasi →
         </a>
@@ -41,21 +41,21 @@
 
         <form id="form-auth" onsubmit="handleAuth(event)">
           <div id="field-nama" class="form-group hidden">
-            <label>Nama Lengkap</label>
+            <label for="auth-nama">Nama Lengkap</label>
             <input type="text" id="auth-nama" placeholder="Contoh: Budi Santoso" />
           </div>
           <div class="form-group">
-            <label>Email</label>
+            <label for="auth-email">Email</label>
             <input type="email" id="auth-email" required placeholder="nama@email.com" />
           </div>
           <div class="form-group">
-            <label>Kata Sandi</label>
+            <label for="auth-password">Kata Sandi</label>
             <input type="password" id="auth-password" required placeholder="Minimal 6 karakter" />
           </div>
 
           <div id="register-extra-fields" class="hidden">
             <div class="form-group">
-              <label>Target Program Ujian</label>
+              <label for="auth-jenjang">Target Program Ujian</label>
               <select id="auth-jenjang">
                 <option value="SD">Pelajar SD</option>
                 <option value="SMP">Pelajar SMP</option>
@@ -65,18 +65,42 @@
             </div>
 
             <div class="form-group">
-              <label>Provinsi</label>
-              <select id="auth-provinsi"></select>
+              <label for="auth-provinsi">Provinsi</label>
+              <select id="auth-provinsi" onchange="onWilayahProvinsiChange('auth')">
+                <option value="">Memuat daftar provinsi...</option>
+              </select>
             </div>
 
             <div class="form-group">
-              <label>Kabupaten <small class="muted">(Isi "-" jika tinggal di Kota Administratif)</small></label>
-              <input type="text" id="auth-kabupaten" placeholder="Contoh: Kabupaten Humbang Hasundutan" />
+              <label for="auth-kabupaten">Kabupaten / Kota</label>
+              <select id="auth-kabupaten" disabled onchange="onWilayahKabupatenChange('auth')">
+                <option value="">-- Pilih Provinsi terlebih dahulu --</option>
+              </select>
             </div>
 
             <div class="form-group">
-              <label>Kota / Kecamatan Domisili</label>
-              <input type="text" id="auth-kota" placeholder="Contoh: Doloksanggul atau Kota Medan" />
+              <label for="auth-kota">Kecamatan (Kolom Kota)</label>
+              <select id="auth-kota" disabled onchange="onWilayahKecamatanChange('auth')">
+                <option value="">-- Pilih Kabupaten/Kota terlebih dahulu --</option>
+              </select>
+              <button type="button" id="auth-btn-add-kec" class="btn-link-add hidden" onclick="toggleAddKecamatanBox('auth', true)">
+                + Kecamatan tidak ada? Tambahkan baru
+              </button>
+
+              <div id="auth-add-kec-box" class="add-kec-box hidden">
+                <small class="muted">Tambahkan kecamatan baru ke database Wilayah:</small>
+                <input
+                  type="text"
+                  id="auth-new-kecamatan"
+                  placeholder="Contoh: Sidikalang"
+                  maxlength="80"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewKecamatan('auth');}"
+                />
+                <div class="add-kec-actions">
+                  <button type="button" class="btn-secondary" onclick="toggleAddKecamatanBox('auth', false)">Batal</button>
+                  <button type="button" id="auth-btn-save-kec" class="btn-primary" onclick="submitNewKecamatan('auth')">Simpan Kecamatan</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -87,7 +111,7 @@
 
     <!-- HOME & CONFIG TRY OUT VIEW (SPESIFIK SESUAI JENJANG USER) -->
     <main id="view-home" class="container hidden">
-    <div class="welcome-banner">
+      <div class="welcome-banner">
         <span class="badge-target" id="user-target-badge">JENJANG</span>
         <h3>Halo, <span id="user-name-display">Peserta</span>!</h3>
         <p id="user-program-desc">Fokus latihan terarah sesuai jenjang belajarmu.</p>
@@ -118,7 +142,7 @@
         </div>
 
         <div class="form-group">
-          <label>1. Pilih Mata Pelajaran / Subtes</label>
+          <label for="cfg-mapel">1. Pilih Mata Pelajaran / Subtes</label>
           <select id="cfg-mapel"></select>
         </div>
 
@@ -144,7 +168,7 @@
         </div>
 
         <div class="form-group">
-          <label>4. Batas Waktu Ujian (Menit)</label>
+          <label for="cfg-waktu">4. Batas Waktu Ujian (Menit)</label>
           <input type="number" id="cfg-waktu" min="1" max="240" value="15" />
           <small class="hint">Otomatis disesuaikan dengan jumlah soal, dapat diubah manual.</small>
         </div>
@@ -191,16 +215,40 @@
       <div id="region-editor-card" class="card hidden">
         <h4 class="section-title">Atur Domisili Wilayahmu</h4>
         <div class="form-group">
-          <label>Provinsi</label>
-          <select id="edit-provinsi"></select>
+          <label for="edit-provinsi">Provinsi</label>
+          <select id="edit-provinsi" onchange="onWilayahProvinsiChange('edit')">
+            <option value="">Memuat daftar provinsi...</option>
+          </select>
         </div>
         <div class="form-group">
-          <label>Kabupaten <small class="muted">(Isi "-" jika Kota Administratif)</small></label>
-          <input type="text" id="edit-kabupaten" placeholder="Contoh: Kabupaten Humbang Hasundutan" />
+          <label for="edit-kabupaten">Kabupaten / Kota</label>
+          <select id="edit-kabupaten" disabled onchange="onWilayahKabupatenChange('edit')">
+            <option value="">-- Pilih Provinsi terlebih dahulu --</option>
+          </select>
         </div>
         <div class="form-group">
-          <label>Kota / Kecamatan</label>
-          <input type="text" id="edit-kota" placeholder="Contoh: Doloksanggul" />
+          <label for="edit-kota">Kecamatan (Kolom Kota)</label>
+          <select id="edit-kota" disabled onchange="onWilayahKecamatanChange('edit')">
+            <option value="">-- Pilih Kabupaten/Kota terlebih dahulu --</option>
+          </select>
+          <button type="button" id="edit-btn-add-kec" class="btn-link-add hidden" onclick="toggleAddKecamatanBox('edit', true)">
+            + Kecamatan tidak ada? Tambahkan baru
+          </button>
+
+          <div id="edit-add-kec-box" class="add-kec-box hidden">
+            <small class="muted">Tambahkan kecamatan baru ke database Wilayah:</small>
+            <input
+              type="text"
+              id="edit-new-kecamatan"
+              placeholder="Ketik nama kecamatan baru"
+              maxlength="80"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewKecamatan('edit');}"
+            />
+            <div class="add-kec-actions">
+              <button type="button" class="btn-secondary" onclick="toggleAddKecamatanBox('edit', false)">Batal</button>
+              <button type="button" id="edit-btn-save-kec" class="btn-primary" onclick="submitNewKecamatan('edit')">Simpan Kecamatan</button>
+            </div>
+          </div>
         </div>
         <div class="exam-footer-actions">
           <button type="button" class="btn-secondary" onclick="toggleRegionEditor()">Batal</button>
@@ -210,8 +258,8 @@
 
       <!-- FILTER CAKUPAN WILAYAH -->
       <div class="chip-group" id="rank-scope-chips" style="margin-bottom: 10px;">
-        <button type="button" class="chip active" data-scope="kota">Kota</button>
-        <button type="button" class="chip" data-scope="kabupaten">Kabupaten</button>
+        <button type="button" class="chip active" data-scope="kota">Kecamatan</button>
+        <button type="button" class="chip" data-scope="kabupaten">Kab / Kota</button>
         <button type="button" class="chip" data-scope="provinsi">Provinsi</button>
         <button type="button" class="chip" data-scope="nasional">Nasional</button>
       </div>
@@ -251,18 +299,16 @@
         <p id="question-text" class="question-body">Memuat soal...</p>
         <div id="options-container" class="options-list"></div>
       </div>
-    <div class="exam-footer-actions">
+      <div class="exam-footer-actions">
         <button class="btn-secondary" onclick="prevQuestion()">Sebelumnya</button>
         <button id="btn-next-q" class="btn-primary" onclick="nextQuestion()">Berikutnya</button>
       </div>
-      
+
       <!-- NAVIGASI NOMOR SOAL -->
       <div class="card">
         <small class="nav-label">Navigasi Nomor Soal:</small>
         <div id="question-nav-grid" class="nav-grid"></div>
       </div>
-
-      
     </main>
 
     <!-- RESULT & PEMBAHASAN VIEW -->
@@ -345,6 +391,7 @@
       </button>
     </div>
   </div>
+
   <!-- MODAL KONFIRMASI KELUAR AKUN -->
   <div id="logout-confirm-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="logout-modal-title" onclick="if(event.target === this) closeLogoutConfirm()">
     <div class="confirm-box">
@@ -357,7 +404,8 @@
       </div>
     </div>
   </div>
-<!-- MODAL GANTI KATA SANDI (HANYA PASSWORD) -->
+
+  <!-- MODAL GANTI KATA SANDI (HANYA PASSWORD) -->
   <div id="change-password-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cp-modal-title" onclick="if(event.target === this) closeChangePasswordModal()">
     <div class="confirm-box cp-modal-box">
       <div class="cp-modal-header">
@@ -391,7 +439,7 @@
       </form>
     </div>
   </div>
-  
+
   <script src="app.js"></script>
 </body>
 </html>
