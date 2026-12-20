@@ -104,6 +104,8 @@
             </div>
           </div>
 
+          <div id="auth-status-notice" class="auth-notice hidden" role="status" aria-live="polite"></div>
+
           <button type="submit" id="btn-auth-submit" class="btn-primary">Masuk Sekarang</button>
         </form>
       </div>
@@ -115,7 +117,13 @@
         <span class="badge-target" id="user-target-badge">JENJANG</span>
         <h3>Halo, <span id="user-name-display">Peserta</span>!</h3>
         <p id="user-program-desc">Fokus latihan terarah sesuai jenjang belajarmu.</p>
-        <button type="button" class="btn-edit-loc btn-welcome-pwd" onclick="openChangePasswordModal()">🔑 Ganti Sandi</button>
+        <div class="welcome-actions">
+          <button type="button" class="btn-edit-loc btn-welcome-pwd" onclick="openChangePasswordModal()">🔑 Ganti Sandi</button>
+          <button type="button" id="btn-open-admin" class="btn-edit-loc btn-welcome-admin hidden" onclick="openAdminPanel()">
+            🛡️ Panel Admin
+            <span id="adm-nav-badge" class="adm-badge hidden">0</span>
+          </button>
+        </div>
       </div>
 
       <!-- RINGKASAN CEPAT -->
@@ -437,6 +445,59 @@
           <button type="submit" id="btn-cp-submit" class="btn-primary">Simpan Sandi</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL PANEL ADMIN: PERSETUJUAN PENDAFTAR BARU -->
+  <div id="admin-panel-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adm-modal-title" onclick="if(event.target === this) closeAdminPanel()">
+    <div class="confirm-box admin-modal-box">
+      <div class="admin-header">
+        <div>
+          <h3 id="adm-modal-title">🛡️ Persetujuan Pengguna</h3>
+          <small class="muted">Centang pendaftar lalu tekan <strong>Setujui yang Dicentang</strong>.</small>
+        </div>
+        <div class="admin-header-actions">
+          <button type="button" id="btn-adm-refresh" class="btn-outline-sm" onclick="refreshAdminUsers()">↻ Muat Ulang</button>
+          <button type="button" id="btn-adm-close" class="btn-outline-sm" onclick="closeAdminPanel()">Tutup</button>
+        </div>
+      </div>
+
+      <div class="admin-tabs" role="tablist">
+        <button type="button" class="adm-tab active" data-filter="PENDING" onclick="switchAdminFilter('PENDING')">
+          Menunggu <span id="adm-count-pending" class="tab-pill">0</span>
+        </button>
+        <button type="button" class="adm-tab" data-filter="APPROVED" onclick="switchAdminFilter('APPROVED')">
+          Aktif <span id="adm-count-approved" class="tab-pill">0</span>
+        </button>
+        <button type="button" class="adm-tab" data-filter="REJECTED" onclick="switchAdminFilter('REJECTED')">
+          Ditolak <span id="adm-count-rejected" class="tab-pill">0</span>
+        </button>
+        <button type="button" class="adm-tab" data-filter="ALL" onclick="switchAdminFilter('ALL')">
+          Semua <span id="adm-count-total" class="tab-pill">0</span>
+        </button>
+      </div>
+
+      <div id="adm-feedback" class="adm-feedback hidden" role="status" aria-live="polite"></div>
+
+      <div class="admin-toolbar">
+        <label class="adm-check-all-wrap">
+          <input type="checkbox" id="adm-check-all" onchange="toggleSelectAllAdminUsers(this.checked)" />
+          <span>Pilih semua</span>
+        </label>
+        <span id="adm-selected-count" class="adm-selected-count">0 dipilih</span>
+        <div class="adm-bulk-btns">
+          <button type="button" id="btn-adm-approve" class="btn-approve" disabled onclick="submitAdminBulkAction('APPROVED')">
+            Setujui yang Dicentang
+          </button>
+          <button type="button" id="btn-adm-reject" class="btn-reject" disabled onclick="submitAdminBulkAction('REJECTED')">
+            Tolak yang Dicentang
+          </button>
+        </div>
+      </div>
+
+      <div id="adm-user-list" class="adm-user-list">
+        <p class="muted adm-empty">Memuat data pendaftar...</p>
+      </div>
     </div>
   </div>
 
