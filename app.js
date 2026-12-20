@@ -36,12 +36,56 @@ const LABEL_PROGRAM = {
   "CPNS & Kedinasan": "Umum - CPNS & Kedinasan (BankSoalCPNS)"
 };
 
+// Konfigurasi Admin & Persetujuan Pengguna
+const ADMIN_EMAIL = "mr.napitstudio1@gmail.com";
+const BLOCKED_AUTH_CODES = ["PENDING_APPROVAL", "ACCOUNT_REJECTED", "ACCOUNT_INACTIVE"];
+
+function safeGetStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (e) {
+    return null;
+  }
+}
+
+function safeSetStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    // Abaikan jika storage diblokir browser
+  }
+}
+
+function safeRemoveStorage(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch (e) {
+    // Abaikan jika storage diblokir browser
+  }
+}
+
+function loadStoredUser() {
+  try {
+    const raw = safeGetStorage("asahin_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 let authMode = "login";
-let currentUser = JSON.parse(localStorage.getItem("asahin_user") || "null");
+let currentUser = loadStoredUser();
+let adminToken = safeGetStorage("asahin_admin_token") || "";
 let selectedTingkat = "Campuran";
 let selectedJumlah = 10;
 let selectedRankScope = "kota";
 let selectedRankPeriod = "semua";
+
+// State Panel Admin
+let adminActiveFilter = "PENDING";
+let adminUsersList = [];
+let adminSelectedIds = new Set();
+let isAdminActionSubmitting = false;
 
 // State Database Wilayah Dinamis
 const ADD_NEW_KEC_VALUE = "__ADD_NEW_KEC__";
@@ -109,6 +153,71 @@ function isValidBobotOpsi(bobot) {
     !Array.isArray(bobot) &&
     Object.keys(bobot).length > 0
   );
+}
+
+function isAdminUser(user) {
+  if (!user) return false;
+  return normalizeClientText(user.email) === normalizeClientText(ADMIN_EMAIL) ||
+    String(user.role || "").trim().toUpperCase() === "ADMIN";
+}
+
+function isAdminRowData(user) {
+  if (!user) return false;
+  return normalizeClientText(user.email) === normalizeClientText(ADMIN_EMAIL) ||
+    String(user.role || "").trim().toUpperCase() === "ADMIN";
+}
+
+function showAuthNotice(message, type = "info") {
+  const el = document.getElementById("auth-status-notice");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove("hidden", "pending", "error", "success", "info");
+  el.classList.add(type);
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function clearAuthNotice() {
+  const el = document.getElementById("auth-status-notice");
+  if (!el) return;
+  el.textContent = "";
+  el.classList.add("hidden");
+  el.classList.remove("pending", "error", "success", "info");
+}
+
+function forceSessionToAuth(message, noticeType = "error") {
+  clearInterval(timerInterval);
+  isExamActive = false;
+  isSystemDialogOpen = false;
+  document.body.classList.remove("exam-locked");
+  closeAdminPanel();
+  closeLogoutConfirm();
+  closeChangePasswordModal();
+
+  safeRemoveStorage("asahin_user");
+  safeRemoveStorage("asahin_admin_token");
+  currentUser = null;
+  adminToken = "";
+  adminUsersList = [];
+  adminSelectedIds.clear();
+  syncAdminButtonVisibility(false);
+
+  const subEl = document.getElementById("header-subtitle");
+  if (subEl) subEl.textContent = "Asah Kemampuan & Try Out";
+
+  switchAuthTab("login");
+  showView("auth");
+  if (message) {
+    showAuthNotice(message, noticeType);
+  }
+}
+
+function handleAccessBlockedResponse(res) {
+  if (!res || res.status !== "error") return false;
+  if (!BLOCKED_AUTH_CODES.includes(res.code)) return false;
+
+  const type = res.code === "PENDING_APPROVAL" ? "pending" : "error";
+  forceSessionToAuth(res.message || "Akun Anda belum disetujui atau tidak aktif.", type);
+  return true;
 }
 
 // ==========================================
@@ -616,6 +725,7 @@ function navigate(target) {
   if (navBtn) navBtn.classList.add("active");
   showView(target);
   if (target === "home" || target === "stats") loadDashboardStats();
+  if (target === "home" && isAdminUser(currentUser) && adminToken) loadAdminPendingBadge();
   if (target === "rank") loadLeaderboard();
 }
 
@@ -624,6 +734,7 @@ function navigate(target) {
 // ==========================================
 function switchAuthTab(mode) {
   authMode = mode;
+  clearAuthNotice();
   document.getElementById("tab-login").classList.toggle("active", mode === "login");
   document.getElementById("tab-register").classList.toggle("active", mode === "register");
   document.getElementById("field-nama").classList.toggle("hidden", mode === "login");
@@ -637,6 +748,8 @@ function switchAuthTab(mode) {
 
 async function handleAuth(e) {
   e.preventDefault();
+  clearAuthNotice();
+
   const email = document.getElementById("auth-email").value.trim();
   const password = document.getElementById("auth-password").value;
   const nama = document.getElementById("auth-nama").value.trim();
@@ -647,23 +760,23 @@ async function handleAuth(e) {
 
   if (authMode === "register") {
     if (!nama) {
-      alert("Nama lengkap wajib diisi saat mendaftar.");
+      showAuthNotice("Nama lengkap wajib diisi saat mendaftar.", "error");
       return;
     }
     if (password.length < 6) {
-      alert("Kata sandi minimal 6 karakter.");
+      showAuthNotice("Kata sandi minimal 6 karakter.", "error");
       return;
     }
     if (!provinsi) {
-      alert("Silakan pilih Provinsi domisili Anda.");
+      showAuthNotice("Silakan pilih Provinsi domisili Anda.", "error");
       return;
     }
     if (!kabupaten) {
-      alert("Silakan pilih Kabupaten / Kota domisili Anda.");
+      showAuthNotice("Silakan pilih Kabupaten / Kota domisili Anda.", "error");
       return;
     }
     if (!kota || kota === ADD_NEW_KEC_VALUE) {
-      alert("Silakan pilih Kecamatan domisili Anda atau tambahkan yang baru.");
+      showAuthNotice("Silakan pilih Kecamatan domisili Anda atau tambahkan yang baru.", "error");
       return;
     }
   }
@@ -678,16 +791,54 @@ async function handleAuth(e) {
       : { action: "register", nama, email, password, jenjang_target, provinsi, kabupaten, kota };
 
     const res = await callGAS(payload);
+
     if (res.status === "success") {
+      if (authMode === "register") {
+        // Pendaftar biasa wajib menunggu persetujuan admin (tidak otomatis login)
+        if (res.pending_approval || res.account_status === "PENDING" || !res.user) {
+          const formEl = document.getElementById("form-auth");
+          if (formEl) formEl.reset();
+          onWilayahProvinsiChange("auth");
+          showAuthNotice(
+            res.message || "Pendaftaran berhasil! Akun Anda menunggu persetujuan admin sebelum dapat digunakan.",
+            "pending"
+          );
+          return;
+        }
+
+        // Khusus akun admin yang baru mendaftar pertama kali: arahkan ke tab Masuk agar mendapat adminToken
+        if (isAdminUser(res.user) && !res.adminToken) {
+          switchAuthTab("login");
+          document.getElementById("auth-email").value = res.user.email || email;
+          document.getElementById("auth-password").value = "";
+          showAuthNotice(
+            res.message || "Akun admin berhasil terdaftar. Silakan masuk untuk mengaktifkan Panel Admin.",
+            "success"
+          );
+          return;
+        }
+      }
+
       currentUser = res.user;
-      localStorage.setItem("asahin_user", JSON.stringify(currentUser));
+      safeSetStorage("asahin_user", JSON.stringify(currentUser));
+
+      if (res.adminToken) {
+        adminToken = res.adminToken;
+        safeSetStorage("asahin_admin_token", adminToken);
+      } else {
+        adminToken = "";
+        safeRemoveStorage("asahin_admin_token");
+      }
+
+      clearAuthNotice();
       initLoggedInUI();
     } else {
-      alert(res.message || "Gagal autentikasi.");
+      const noticeType = res.code === "PENDING_APPROVAL" ? "pending" : "error";
+      showAuthNotice(res.message || "Gagal autentikasi.", noticeType);
     }
   } catch (err) {
     console.error("Gagal autentikasi:", err);
-    alert(`Koneksi ke server gagal: ${err.message || "Pastikan URL GAS sudah benar."}`);
+    showAuthNotice(`Koneksi ke server gagal: ${err.message || "Pastikan URL GAS sudah benar."}`, "error");
   } finally {
     btn.disabled = false;
     btn.textContent = authMode === "login" ? "Masuk Sekarang" : "Daftar & Kunci Jenjang";
@@ -717,6 +868,7 @@ function initLoggedInUI() {
   document.getElementById("header-subtitle").textContent = `Program ${jenjangUser}`;
 
   updateUserLocationSummary();
+  syncAdminButtonVisibility(true);
 
   // Muat hanya mata pelajaran sesuai jenjang akun user
   const mapelSelect = document.getElementById("cfg-mapel");
@@ -751,9 +903,25 @@ function closeLogoutConfirm() {
 }
 
 function confirmLogout() {
+  const tokenToRevoke = adminToken;
   closeLogoutConfirm();
-  localStorage.removeItem("asahin_user");
+  closeAdminPanel();
+
+  if (tokenToRevoke) {
+    callGAS({ action: "adminLogout", adminToken: tokenToRevoke }).catch(() => {});
+  }
+
+  safeRemoveStorage("asahin_user");
+  safeRemoveStorage("asahin_admin_token");
   currentUser = null;
+  adminToken = "";
+  adminUsersList = [];
+  adminSelectedIds.clear();
+  syncAdminButtonVisibility(false);
+
+  const pwdEl = document.getElementById("auth-password");
+  if (pwdEl) pwdEl.value = "";
+  clearAuthNotice();
   document.getElementById("header-subtitle").textContent = "Asah Kemampuan & Try Out";
   showView("auth");
 }
@@ -775,6 +943,362 @@ function setupChips() {
       document.getElementById("cfg-waktu").value = Math.ceil(selectedJumlah * 1.5);
     });
   });
+}
+
+// ==========================================
+// PANEL ADMIN: PERSETUJUAN PENDAFTAR BARU
+// ==========================================
+function syncAdminButtonVisibility(fetchBadge = false) {
+  const btn = document.getElementById("btn-open-admin");
+  const badge = document.getElementById("adm-nav-badge");
+  const showBtn = isAdminUser(currentUser);
+
+  if (btn) btn.classList.toggle("hidden", !showBtn);
+  if (!showBtn && badge) {
+    badge.textContent = "0";
+    badge.classList.add("hidden");
+  }
+  if (showBtn && fetchBadge && adminToken) {
+    loadAdminPendingBadge();
+  }
+}
+
+function showAdminFeedback(message, type = "success") {
+  const el = document.getElementById("adm-feedback");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove("hidden", "error", "success");
+  if (type === "error") el.classList.add("error");
+  else el.classList.add("success");
+}
+
+function clearAdminFeedback() {
+  const el = document.getElementById("adm-feedback");
+  if (!el) return;
+  el.textContent = "";
+  el.classList.add("hidden");
+  el.classList.remove("error", "success");
+}
+
+function updateAdminCounters(summary) {
+  if (!summary) return;
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = Number(val) || 0;
+  };
+  setText("adm-count-pending", summary.pending);
+  setText("adm-count-approved", summary.approved);
+  setText("adm-count-rejected", summary.rejected);
+  setText("adm-count-total", summary.total);
+
+  const badge = document.getElementById("adm-nav-badge");
+  const pendingCount = Number(summary.pending) || 0;
+  if (badge) {
+    badge.textContent = pendingCount;
+    badge.classList.toggle("hidden", pendingCount <= 0);
+  }
+}
+
+function formatAdminDate(isoStr) {
+  if (!isoStr) return "-";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr);
+  try {
+    return d.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+  } catch (e) {
+    return d.toLocaleString("id-ID");
+  }
+}
+
+function updateAdminSelectionUI() {
+  const selectable = adminUsersList.filter(u => !isAdminRowData(u));
+  const selectedCount = adminSelectedIds.size;
+
+  const countEl = document.getElementById("adm-selected-count");
+  const checkAllEl = document.getElementById("adm-check-all");
+  const btnApprove = document.getElementById("btn-adm-approve");
+  const btnReject = document.getElementById("btn-adm-reject");
+
+  if (countEl) countEl.textContent = `${selectedCount} dipilih`;
+
+  if (checkAllEl) {
+    checkAllEl.disabled = selectable.length === 0 || isAdminActionSubmitting;
+    checkAllEl.checked = selectable.length > 0 && selectedCount === selectable.length;
+    checkAllEl.indeterminate = selectedCount > 0 && selectedCount < selectable.length;
+  }
+
+  if (btnApprove) {
+    const hideApprove = adminActiveFilter === "APPROVED";
+    btnApprove.classList.toggle("hidden", hideApprove);
+    btnApprove.disabled = hideApprove || selectedCount === 0 || isAdminActionSubmitting;
+  }
+
+  if (btnReject) {
+    const hideReject = adminActiveFilter === "REJECTED";
+    btnReject.classList.toggle("hidden", hideReject);
+    btnReject.disabled = hideReject || selectedCount === 0 || isAdminActionSubmitting;
+  }
+}
+
+function renderAdminUsers() {
+  const listEl = document.getElementById("adm-user-list");
+  if (!listEl) return;
+
+  if (!adminUsersList.length) {
+    const emptyMsg = adminActiveFilter === "PENDING"
+      ? "Tidak ada pendaftar yang menunggu persetujuan saat ini."
+      : "Tidak ada data pengguna pada kategori ini.";
+    listEl.innerHTML = `<p class="muted adm-empty">${emptyMsg}</p>`;
+    updateAdminSelectionUI();
+    return;
+  }
+
+  listEl.innerHTML = adminUsersList.map(u => {
+    const isRowAdmin = isAdminRowData(u);
+    const isChecked = adminSelectedIds.has(u.user_id);
+    const wilayah = [
+      u.kota,
+      u.kabupaten && u.kabupaten !== "-" ? u.kabupaten : "",
+      u.provinsi
+    ].filter(Boolean).join(", ");
+    const safeStatus = ["PENDING", "APPROVED", "REJECTED"].includes(u.status) ? u.status : "PENDING";
+    const statusLabel = safeStatus === "PENDING"
+      ? "MENUNGGU"
+      : safeStatus === "APPROVED"
+        ? "AKTIF"
+        : "DITOLAK";
+
+    const approvedInfo = (safeStatus !== "PENDING" && u.approved_by)
+      ? `<div class="adm-user-meta">Diperbarui: ${escapeHtml(formatAdminDate(u.approved_at))} oleh ${escapeHtml(u.approved_by)}</div>`
+      : "";
+
+    if (isRowAdmin) {
+      return `
+        <div class="adm-user-row is-admin-row">
+          <span class="adm-status-tag tag-ADMIN">ADMIN</span>
+          <div class="adm-user-info">
+            <div class="adm-user-name">${escapeHtml(u.nama)}</div>
+            <div class="adm-user-meta">${escapeHtml(u.email)}</div>
+            <div class="adm-user-meta">${escapeHtml(u.jenjang_target || "-")} • ${escapeHtml(wilayah || "Wilayah belum diisi")}</div>
+            <div class="adm-user-meta">Daftar: ${escapeHtml(formatAdminDate(u.created_at))}</div>
+          </div>
+          <span class="adm-status-tag tag-APPROVED">AKTIF</span>
+        </div>
+      `;
+    }
+
+    return `
+      <label class="adm-user-row ${isChecked ? "is-selected" : ""}">
+        <input
+          type="checkbox"
+          class="adm-row-check"
+          data-uid="${escapeHtml(u.user_id)}"
+          ${isChecked ? "checked" : ""}
+          aria-label="Pilih ${escapeHtml(u.nama)}"
+        />
+        <div class="adm-user-info">
+          <div class="adm-user-name">${escapeHtml(u.nama)}</div>
+          <div class="adm-user-meta">${escapeHtml(u.email)}</div>
+          <div class="adm-user-meta">${escapeHtml(u.jenjang_target || "-")} • ${escapeHtml(wilayah || "Wilayah belum diisi")}</div>
+          <div class="adm-user-meta">Daftar: ${escapeHtml(formatAdminDate(u.created_at))}</div>
+          ${approvedInfo}
+        </div>
+        <span class="adm-status-tag tag-${safeStatus}">${statusLabel}</span>
+      </label>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".adm-row-check").forEach(chk => {
+    chk.addEventListener("change", (e) => {
+      const uid = e.target.getAttribute("data-uid");
+      if (!uid) return;
+      if (e.target.checked) adminSelectedIds.add(uid);
+      else adminSelectedIds.delete(uid);
+
+      const rowEl = e.target.closest(".adm-user-row");
+      if (rowEl) rowEl.classList.toggle("is-selected", e.target.checked);
+      updateAdminSelectionUI();
+    });
+  });
+
+  updateAdminSelectionUI();
+}
+
+function toggleSelectAllAdminUsers(checked) {
+  adminSelectedIds.clear();
+  if (checked) {
+    adminUsersList.forEach(u => {
+      if (!isAdminRowData(u)) adminSelectedIds.add(u.user_id);
+    });
+  }
+
+  const listEl = document.getElementById("adm-user-list");
+  if (listEl) {
+    listEl.querySelectorAll(".adm-row-check").forEach(chk => {
+      chk.checked = checked;
+      const rowEl = chk.closest(".adm-user-row");
+      if (rowEl) rowEl.classList.toggle("is-selected", checked);
+    });
+  }
+  updateAdminSelectionUI();
+}
+
+async function loadAdminPendingBadge() {
+  if (!isAdminUser(currentUser) || !adminToken) return;
+  try {
+    const res = await callGAS({
+      action: "adminGetUsers",
+      adminToken,
+      statusFilter: "PENDING"
+    });
+    if (res.status === "success" && res.summary) {
+      updateAdminCounters(res.summary);
+    } else if (res.code === "UNAUTHORIZED") {
+      adminToken = "";
+      safeRemoveStorage("asahin_admin_token");
+      const badge = document.getElementById("adm-nav-badge");
+      if (badge) badge.classList.add("hidden");
+    }
+  } catch (err) {
+    // Abaikan error jaringan latar belakang untuk badge
+  }
+}
+
+async function loadAdminUsers(filter = adminActiveFilter, clearFeedback = false) {
+  adminActiveFilter = filter;
+  adminSelectedIds.clear();
+  if (clearFeedback) clearAdminFeedback();
+
+  document.querySelectorAll(".adm-tab").forEach(tab => {
+    tab.classList.toggle("active", tab.dataset.filter === adminActiveFilter);
+  });
+
+  const listEl = document.getElementById("adm-user-list");
+  if (listEl) listEl.innerHTML = `<p class="muted adm-empty">Memuat data pendaftar...</p>`;
+  updateAdminSelectionUI();
+
+  if (!adminToken) {
+    showAdminFeedback(
+      `Sesi admin belum aktif. Silakan keluar lalu masuk kembali menggunakan ${ADMIN_EMAIL}.`,
+      "error"
+    );
+    if (listEl) listEl.innerHTML = `<p class="muted adm-empty">Diperlukan masuk ulang sebagai admin.</p>`;
+    return;
+  }
+
+  const refreshBtn = document.getElementById("btn-adm-refresh");
+  if (refreshBtn) refreshBtn.disabled = true;
+
+  try {
+    const res = await callGAS({
+      action: "adminGetUsers",
+      adminToken,
+      statusFilter: adminActiveFilter
+    });
+
+    if (res.status !== "success") {
+      if (res.code === "UNAUTHORIZED") {
+        adminToken = "";
+        safeRemoveStorage("asahin_admin_token");
+        const badge = document.getElementById("adm-nav-badge");
+        if (badge) badge.classList.add("hidden");
+      }
+      showAdminFeedback(res.message || "Gagal memuat daftar pengguna.", "error");
+      if (listEl) listEl.innerHTML = `<p class="muted adm-empty">${escapeHtml(res.message || "Data gagal dimuat.")}</p>`;
+      return;
+    }
+
+    adminUsersList = Array.isArray(res.users) ? res.users : [];
+    updateAdminCounters(res.summary);
+    renderAdminUsers();
+  } catch (err) {
+    console.error("Gagal memuat daftar pengguna admin:", err);
+    showAdminFeedback(`Koneksi gagal: ${err.message || "Periksa koneksi internet Anda."}`, "error");
+    if (listEl) listEl.innerHTML = `<p class="muted adm-empty">Gagal terhubung ke server.</p>`;
+  } finally {
+    if (refreshBtn) refreshBtn.disabled = false;
+  }
+}
+
+function openAdminPanel() {
+  if (isExamActive || !isAdminUser(currentUser)) return;
+  const overlay = document.getElementById("admin-panel-overlay");
+  if (!overlay) return;
+  overlay.classList.remove("hidden");
+  loadAdminUsers(adminActiveFilter, true);
+}
+
+function closeAdminPanel() {
+  const overlay = document.getElementById("admin-panel-overlay");
+  if (overlay) overlay.classList.add("hidden");
+}
+
+function switchAdminFilter(filter) {
+  if (isAdminActionSubmitting) return;
+  loadAdminUsers(filter, true);
+}
+
+function refreshAdminUsers() {
+  if (isAdminActionSubmitting) return;
+  loadAdminUsers(adminActiveFilter, true);
+}
+
+async function submitAdminBulkAction(targetStatus) {
+  if (isAdminActionSubmitting) return;
+  if (!adminToken) {
+    showAdminFeedback(`Sesi admin berakhir. Silakan masuk ulang sebagai ${ADMIN_EMAIL}.`, "error");
+    return;
+  }
+
+  const userIds = Array.from(adminSelectedIds);
+  if (userIds.length === 0) {
+    showAdminFeedback("Centang minimal satu pendaftar terlebih dahulu.", "error");
+    return;
+  }
+
+  const isApprove = targetStatus === "APPROVED";
+  if (!isApprove) {
+    const ok = confirm(`Tolak atau nonaktifkan ${userIds.length} akun yang dicentang?`);
+    if (!ok) return;
+  }
+
+  isAdminActionSubmitting = true;
+  clearAdminFeedback();
+  updateAdminSelectionUI();
+
+  const btn = document.getElementById(isApprove ? "btn-adm-approve" : "btn-adm-reject");
+  const origText = btn ? btn.textContent : "";
+  if (btn) btn.textContent = "Memproses...";
+
+  try {
+    const res = await callGAS({
+      action: isApprove ? "adminApproveUsers" : "adminRejectUsers",
+      adminToken,
+      userIds
+    });
+
+    if (res.status !== "success") {
+      if (res.code === "UNAUTHORIZED") {
+        adminToken = "";
+        safeRemoveStorage("asahin_admin_token");
+      }
+      showAdminFeedback(res.message || "Gagal memperbarui status pengguna.", "error");
+      return;
+    }
+
+    showAdminFeedback(
+      res.message || `${res.updatedCount || userIds.length} akun berhasil diperbarui.`,
+      "success"
+    );
+    await loadAdminUsers(adminActiveFilter, false);
+  } catch (err) {
+    console.error("Gagal memproses aksi massal admin:", err);
+    showAdminFeedback(`Koneksi gagal: ${err.message || "Periksa koneksi internet Anda."}`, "error");
+  } finally {
+    isAdminActionSubmitting = false;
+    if (btn) btn.textContent = origText;
+    updateAdminSelectionUI();
+  }
 }
 
 // ==========================================
@@ -818,6 +1342,7 @@ async function startTryOut() {
 
     if (res.status !== "success") {
       exitExamFullscreen();
+      if (handleAccessBlockedResponse(res)) return;
       alert(`Gagal memuat dari server (${res.status}): ${res.message || "Error tidak diketahui"}`);
       return;
     }
@@ -1102,6 +1627,7 @@ async function loadDashboardStats() {
   try {
     const res = await callGAS({ action: "getDashboard", user_id: currentUser.user_id });
     if (res.status !== "success" || !res.stats) {
+      if (handleAccessBlockedResponse(res)) return;
       console.error("Gagal memuat statistik:", res);
       return;
     }
@@ -1204,12 +1730,13 @@ async function saveUserRegion() {
       currentUser.provinsi = provinsi;
       currentUser.kabupaten = kabupaten;
       currentUser.kota = kota;
-      localStorage.setItem("asahin_user", JSON.stringify(currentUser));
+      safeSetStorage("asahin_user", JSON.stringify(currentUser));
       document.getElementById("region-editor-card").classList.add("hidden");
       toggleAddKecamatanBox("edit", false);
       updateUserLocationSummary();
       loadLeaderboard();
     } else {
+      if (handleAccessBlockedResponse(res)) return;
       alert(res.message || "Gagal memperbarui wilayah.");
     }
   } catch (err) {
@@ -1267,6 +1794,7 @@ async function loadLeaderboard() {
     });
 
     if (res.status !== "success") {
+      if (handleAccessBlockedResponse(res)) return;
       listEl.innerHTML = `<p class="muted">${escapeHtml(res.message || "Gagal memuat peringkat.")}</p>`;
       return;
     }
@@ -1420,6 +1948,7 @@ async function handleChangePassword(e) {
       alert(res.message || "Kata sandi berhasil diperbarui!");
       closeChangePasswordModal();
     } else {
+      if (handleAccessBlockedResponse(res)) return;
       alert(res.message || "Gagal memperbarui kata sandi.");
     }
   } catch (err) {
