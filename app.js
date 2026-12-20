@@ -2,14 +2,29 @@
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwqIdnFJil0oAMtzfJLw_MyuzvXjnVinEt_B8FSaOhjq1e-PYRPFTdJa0yWyQAkP77lbg/exec";
 
 const KURIKULUM = {
-  "SD": ["Matematika", "IPAS (IPA & IPS)", "Bahasa Indonesia", "Bahasa Inggris", "Pendidikan Pancasila"],
-  "SMP": ["Matematika", "IPA Terpadu", "IPS Terpadu", "Bahasa Indonesia", "Bahasa Inggris"],
+  "SD": [
+    "Matematika",
+    "IPAS (IPA & IPS)",
+    "Bahasa Indonesia",
+    "Bahasa Inggris",
+    "Pendidikan Pancasila",
+    "Tes Kemampuan Akademik"
+  ],
+  "SMP": [
+    "Matematika",
+    "IPA Terpadu",
+    "IPS Terpadu",
+    "Bahasa Indonesia",
+    "Bahasa Inggris",
+    "Tes Kemampuan Akademik"
+  ],
   "SLTA": [
     "Penalaran Umum (UTBK)",
     "Pengetahuan Kuantitatif",
     "Literasi Bahasa Indonesia",
     "Literasi Bahasa Inggris",
-    "Penalaran Matematika"
+    "Penalaran Matematika",
+    "Tes Kemampuan Akademik"
   ],
   "CPNS & Kedinasan": ["TWK (Wawasan Kebangsaan)", "TIU (Intelegensi Umum)", "TKP (Karakteristik Pribadi)"]
 };
