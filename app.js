@@ -4,7 +4,7 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwqIdnFJil0oAMtzfJL
 const KURIKULUM = {
   "SD": ["Matematika", "IPAS (IPA & IPS)", "Bahasa Indonesia", "Bahasa Inggris", "Pendidikan Pancasila"],
   "SMP": ["Matematika", "IPA Terpadu", "IPS Terpadu", "Bahasa Indonesia", "Bahasa Inggris"],
-  "SLTA": ["Penalaran Umum (UTBK)", "Pengetahuan Kuantitatif", "Literasi Bahasa Indonesia", "Literasi Bahasa Inggris"],
+  "SLTA": ["Penalaran Umum (UTBK)", "Pengetahuan Kuantitatif", "Literasi Bahasa Indonesia", "Literasi Bahasa Inggris","Penalaran Matematika"],
   "CPNS & Kedinasan": ["TWK (Wawasan Kebangsaan)", "TIU (Intelegensi Umum)", "TKP (Karakteristik Pribadi)"]
 };
 
