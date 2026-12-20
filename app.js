@@ -184,6 +184,119 @@ function clearAuthNotice() {
   el.classList.remove("pending", "error", "success", "info");
 }
 
+// ==========================================
+// TOGGLE LIHAT / SEMBUNYIKAN KATA SANDI
+// ==========================================
+function findPasswordToggleButton(inputEl, btnEl) {
+  if (btnEl) return btnEl;
+  if (!inputEl) return null;
+  if (inputEl.id) {
+    const byTarget = document.querySelector(
+      `.btn-toggle-password[data-target="${inputEl.id}"], .btn-toggle-password[aria-controls="${inputEl.id}"]`
+    );
+    if (byTarget) return byTarget;
+  }
+  const wrap = inputEl.closest(".password-input-wrap");
+  return wrap ? wrap.querySelector(".btn-toggle-password") : null;
+}
+
+function setPasswordToggleButtonState(btn, isVisible) {
+  if (!btn) return;
+  const label = isVisible ? "Sembunyikan" : "Lihat";
+  const ariaLabel = isVisible ? "Sembunyikan kata sandi" : "Lihat kata sandi";
+
+  btn.classList.toggle("is-visible", isVisible);
+  btn.setAttribute("aria-pressed", isVisible ? "true" : "false");
+  btn.setAttribute("aria-label", ariaLabel);
+  btn.setAttribute("title", ariaLabel);
+
+  // Perbarui hanya teks label tanpa menghapus ikon SVG
+  const spans = Array.from(btn.querySelectorAll("span"));
+  const textSpan = spans.find(sp =>
+    !sp.querySelector("svg") &&
+    !sp.classList.contains("icon-eye") &&
+    !sp.classList.contains("icon-eye-off")
+  );
+  if (textSpan) {
+    textSpan.textContent = label;
+    return;
+  }
+
+  for (const node of btn.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+      node.textContent = ` ${label}`;
+      return;
+    }
+  }
+}
+
+function resetPasswordVisibility(inputRef) {
+  const inputEl = typeof inputRef === "string" ? document.getElementById(inputRef) : inputRef;
+  if (!inputEl) return;
+  inputEl.type = "password";
+  const btn = findPasswordToggleButton(inputEl, null);
+  setPasswordToggleButtonState(btn, false);
+}
+
+function resetContainerPasswordVisibilities(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.querySelectorAll(".password-input-wrap input").forEach(inputEl => {
+    resetPasswordVisibility(inputEl);
+  });
+}
+
+function togglePasswordVisibility(inputId, btnEl) {
+  const inputEl = document.getElementById(inputId);
+  if (!inputEl) return;
+
+  const showPassword = inputEl.type === "password";
+  inputEl.type = showPassword ? "text" : "password";
+
+  const btn = findPasswordToggleButton(inputEl, btnEl);
+  setPasswordToggleButtonState(btn, showPassword);
+}
+
+function syncAuthPasswordMode(mode) {
+  const pwdEl = document.getElementById("auth-password");
+  const hintEl = document.getElementById("auth-password-hint");
+  if (pwdEl) {
+    pwdEl.setAttribute("autocomplete", mode === "register" ? "new-password" : "current-password");
+  }
+  if (hintEl) {
+    hintEl.classList.toggle("hidden", mode !== "register");
+  }
+}
+
+function setupPasswordToggles() {
+  document.querySelectorAll(".btn-toggle-password").forEach(btn => {
+    const targetId = btn.getAttribute("data-target") || btn.getAttribute("aria-controls") || "";
+    const wrap = btn.closest(".password-input-wrap");
+    const inputEl = targetId
+      ? document.getElementById(targetId)
+      : (wrap ? wrap.querySelector("input") : null);
+
+    if (inputEl) {
+      setPasswordToggleButtonState(btn, inputEl.type === "text");
+    }
+
+    // Pasang listener otomatis hanya bila tombol tidak memakai inline onclick
+    if (!btn.hasAttribute("onclick") && !btn.dataset.toggleBound) {
+      btn.dataset.toggleBound = "1";
+      btn.addEventListener("click", () => {
+        if (!inputEl) return;
+        if (inputEl.id) {
+          togglePasswordVisibility(inputEl.id, btn);
+        } else {
+          const showPassword = inputEl.type === "password";
+          inputEl.type = showPassword ? "text" : "password";
+          setPasswordToggleButtonState(btn, showPassword);
+        }
+      });
+    }
+  });
+}
+
 function forceSessionToAuth(message, noticeType = "error") {
   clearInterval(timerInterval);
   isExamActive = false;
@@ -204,6 +317,7 @@ function forceSessionToAuth(message, noticeType = "error") {
   const subEl = document.getElementById("header-subtitle");
   if (subEl) subEl.textContent = "Asah Kemampuan & Try Out";
 
+  resetPasswordVisibility("auth-password");
   switchAuthTab("login");
   showView("auth");
   if (message) {
@@ -228,6 +342,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupChips();
   setupRankFilters();
   setupAntiCheatListeners();
+  setupPasswordToggles();
 
   if (currentUser && currentUser.jenjang_target) {
     initLoggedInUI();
@@ -236,6 +351,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("tab") === "register") {
       switchAuthTab("register");
+    } else {
+      syncAuthPasswordMode("login");
     }
   }
 });
@@ -735,6 +852,8 @@ function navigate(target) {
 function switchAuthTab(mode) {
   authMode = mode;
   clearAuthNotice();
+  resetPasswordVisibility("auth-password");
+  syncAuthPasswordMode(mode);
   document.getElementById("tab-login").classList.toggle("active", mode === "login");
   document.getElementById("tab-register").classList.toggle("active", mode === "register");
   document.getElementById("field-nama").classList.toggle("hidden", mode === "login");
@@ -798,6 +917,7 @@ async function handleAuth(e) {
         if (res.pending_approval || res.account_status === "PENDING" || !res.user) {
           const formEl = document.getElementById("form-auth");
           if (formEl) formEl.reset();
+          resetPasswordVisibility("auth-password");
           onWilayahProvinsiChange("auth");
           showAuthNotice(
             res.message || "Pendaftaran berhasil! Akun Anda menunggu persetujuan admin sebelum dapat digunakan.",
@@ -831,6 +951,7 @@ async function handleAuth(e) {
       }
 
       clearAuthNotice();
+      resetPasswordVisibility("auth-password");
       initLoggedInUI();
     } else {
       const noticeType = res.code === "PENDING_APPROVAL" ? "pending" : "error";
@@ -921,6 +1042,7 @@ function confirmLogout() {
 
   const pwdEl = document.getElementById("auth-password");
   if (pwdEl) pwdEl.value = "";
+  resetPasswordVisibility("auth-password");
   clearAuthNotice();
   document.getElementById("header-subtitle").textContent = "Asah Kemampuan & Try Out";
   showView("auth");
@@ -1883,6 +2005,7 @@ function openChangePasswordModal() {
 
   const form = document.getElementById("form-change-password");
   if (form) form.reset();
+  resetContainerPasswordVisibilities("change-password-overlay");
 
   const emailEl = document.getElementById("cp-account-email");
   if (emailEl) {
@@ -1902,6 +2025,7 @@ function closeChangePasswordModal() {
   }
   const form = document.getElementById("form-change-password");
   if (form) form.reset();
+  resetContainerPasswordVisibilities("change-password-overlay");
 }
 
 async function handleChangePassword(e) {
