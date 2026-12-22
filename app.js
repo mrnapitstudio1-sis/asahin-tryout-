@@ -82,10 +82,18 @@ let selectedRankScope = "kota";
 let selectedRankPeriod = "semua";
 
 // State Panel Admin
+let adminActiveSection = "users"; // "users" | "leaderboard"
 let adminActiveFilter = "PENDING";
 let adminUsersList = [];
 let adminSelectedIds = new Set();
 let isAdminActionSubmitting = false;
+
+// State Peringkat Lintas Tingkatan Admin (View Only)
+let adminLbRows = [];
+let adminLbTotalPeserta = 0;
+let adminLbPrevJenjang = "ALL";
+let adminLbPrevProv = "ALL";
+let adminLbRequestSeq = 0;
 
 // State Database Wilayah Dinamis
 const ADD_NEW_KEC_VALUE = "__ADD_NEW_KEC__";
@@ -297,6 +305,27 @@ function setupPasswordToggles() {
   });
 }
 
+function resetAdminLocalState() {
+  adminActiveSection = "users";
+  adminUsersList = [];
+  adminSelectedIds.clear();
+  adminLbRows = [];
+  adminLbTotalPeserta = 0;
+  adminLbPrevJenjang = "ALL";
+  adminLbPrevProv = "ALL";
+  adminLbRequestSeq += 1;
+}
+
+function clearAdminPendingBadges() {
+  ["adm-nav-badge", "adm-sec-badge-pending"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.textContent = "0";
+      el.classList.add("hidden");
+    }
+  });
+}
+
 function forceSessionToAuth(message, noticeType = "error") {
   clearInterval(timerInterval);
   isExamActive = false;
@@ -310,8 +339,7 @@ function forceSessionToAuth(message, noticeType = "error") {
   safeRemoveStorage("asahin_admin_token");
   currentUser = null;
   adminToken = "";
-  adminUsersList = [];
-  adminSelectedIds.clear();
+  resetAdminLocalState();
   syncAdminButtonVisibility(false);
 
   const subEl = document.getElementById("header-subtitle");
@@ -1036,8 +1064,7 @@ function confirmLogout() {
   safeRemoveStorage("asahin_admin_token");
   currentUser = null;
   adminToken = "";
-  adminUsersList = [];
-  adminSelectedIds.clear();
+  resetAdminLocalState();
   syncAdminButtonVisibility(false);
 
   const pwdEl = document.getElementById("auth-password");
@@ -1068,17 +1095,17 @@ function setupChips() {
 }
 
 // ==========================================
-// PANEL ADMIN: PERSETUJUAN PENDAFTAR BARU
+// PANEL ADMIN: PERSETUJUAN USER & PERINGKAT LINTAS TINGKATAN
 // ==========================================
 function syncAdminButtonVisibility(fetchBadge = false) {
   const btn = document.getElementById("btn-open-admin");
-  const badge = document.getElementById("adm-nav-badge");
+  const rankAllBtn = document.getElementById("btn-rank-admin-all");
   const showBtn = isAdminUser(currentUser);
 
   if (btn) btn.classList.toggle("hidden", !showBtn);
-  if (!showBtn && badge) {
-    badge.textContent = "0";
-    badge.classList.add("hidden");
+  if (rankAllBtn) rankAllBtn.classList.toggle("hidden", !showBtn);
+  if (!showBtn) {
+    clearAdminPendingBadges();
   }
   if (showBtn && fetchBadge && adminToken) {
     loadAdminPendingBadge();
@@ -1113,12 +1140,14 @@ function updateAdminCounters(summary) {
   setText("adm-count-rejected", summary.rejected);
   setText("adm-count-total", summary.total);
 
-  const badge = document.getElementById("adm-nav-badge");
   const pendingCount = Number(summary.pending) || 0;
-  if (badge) {
-    badge.textContent = pendingCount;
-    badge.classList.toggle("hidden", pendingCount <= 0);
-  }
+  ["adm-nav-badge", "adm-sec-badge-pending"].forEach(id => {
+    const badge = document.getElementById(id);
+    if (badge) {
+      badge.textContent = pendingCount;
+      badge.classList.toggle("hidden", pendingCount <= 0);
+    }
+  });
 }
 
 function formatAdminDate(isoStr) {
@@ -1278,8 +1307,7 @@ async function loadAdminPendingBadge() {
     } else if (res.code === "UNAUTHORIZED") {
       adminToken = "";
       safeRemoveStorage("asahin_admin_token");
-      const badge = document.getElementById("adm-nav-badge");
-      if (badge) badge.classList.add("hidden");
+      clearAdminPendingBadges();
     }
   } catch (err) {
     // Abaikan error jaringan latar belakang untuk badge
@@ -1322,8 +1350,7 @@ async function loadAdminUsers(filter = adminActiveFilter, clearFeedback = false)
       if (res.code === "UNAUTHORIZED") {
         adminToken = "";
         safeRemoveStorage("asahin_admin_token");
-        const badge = document.getElementById("adm-nav-badge");
-        if (badge) badge.classList.add("hidden");
+        clearAdminPendingBadges();
       }
       showAdminFeedback(res.message || "Gagal memuat daftar pengguna.", "error");
       if (listEl) listEl.innerHTML = `<p class="muted adm-empty">${escapeHtml(res.message || "Data gagal dimuat.")}</p>`;
@@ -1342,12 +1369,55 @@ async function loadAdminUsers(filter = adminActiveFilter, clearFeedback = false)
   }
 }
 
+function switchAdminSection(section) {
+  if (isAdminActionSubmitting) return;
+  adminActiveSection = section === "leaderboard" ? "leaderboard" : "users";
+
+  const isLeaderboard = adminActiveSection === "leaderboard";
+  const btnUsers = document.getElementById("adm-sec-btn-users");
+  const btnLb = document.getElementById("adm-sec-btn-leaderboard");
+  const secUsers = document.getElementById("adm-section-users");
+  const secLb = document.getElementById("adm-section-leaderboard");
+  const subtitleEl = document.getElementById("adm-modal-subtitle");
+
+  if (btnUsers) {
+    btnUsers.classList.toggle("active", !isLeaderboard);
+    btnUsers.setAttribute("aria-selected", !isLeaderboard ? "true" : "false");
+  }
+  if (btnLb) {
+    btnLb.classList.toggle("active", isLeaderboard);
+    btnLb.setAttribute("aria-selected", isLeaderboard ? "true" : "false");
+  }
+  if (secUsers) secUsers.classList.toggle("hidden", isLeaderboard);
+  if (secLb) secLb.classList.toggle("hidden", !isLeaderboard);
+
+  if (subtitleEl) {
+    subtitleEl.innerHTML = isLeaderboard
+      ? "Pantau peringkat peserta lintas SD, SMP, SLTA, dan CPNS &amp; Kedinasan (lihat saja)."
+      : "Centang pendaftar lalu tekan <strong>Setujui yang Dicentang</strong>.";
+  }
+
+  if (isLeaderboard) {
+    loadAdminLeaderboard(true);
+  } else {
+    loadAdminUsers(adminActiveFilter, true);
+  }
+}
+
 function openAdminPanel() {
   if (isExamActive || !isAdminUser(currentUser)) return;
   const overlay = document.getElementById("admin-panel-overlay");
   if (!overlay) return;
   overlay.classList.remove("hidden");
-  loadAdminUsers(adminActiveFilter, true);
+  switchAdminSection("users");
+}
+
+function openAdminLeaderboard() {
+  if (isExamActive || !isAdminUser(currentUser)) return;
+  const overlay = document.getElementById("admin-panel-overlay");
+  if (!overlay) return;
+  overlay.classList.remove("hidden");
+  switchAdminSection("leaderboard");
 }
 
 function closeAdminPanel() {
@@ -1363,6 +1433,15 @@ function switchAdminFilter(filter) {
 function refreshAdminUsers() {
   if (isAdminActionSubmitting) return;
   loadAdminUsers(adminActiveFilter, true);
+}
+
+function refreshAdminActiveTab() {
+  if (isAdminActionSubmitting) return;
+  if (adminActiveSection === "leaderboard") {
+    loadAdminLeaderboard(true);
+  } else {
+    refreshAdminUsers();
+  }
 }
 
 async function submitAdminBulkAction(targetStatus) {
@@ -1403,6 +1482,7 @@ async function submitAdminBulkAction(targetStatus) {
       if (res.code === "UNAUTHORIZED") {
         adminToken = "";
         safeRemoveStorage("asahin_admin_token");
+        clearAdminPendingBadges();
       }
       showAdminFeedback(res.message || "Gagal memperbarui status pengguna.", "error");
       return;
@@ -1420,6 +1500,313 @@ async function submitAdminBulkAction(targetStatus) {
     isAdminActionSubmitting = false;
     if (btn) btn.textContent = origText;
     updateAdminSelectionUI();
+  }
+}
+
+// ==========================================
+// PERINGKAT LINTAS TINGKATAN KHUSUS ADMIN (VIEW ONLY)
+// ==========================================
+function showAdminLbFeedback(message, type = "error") {
+  const el = document.getElementById("adm-lb-feedback");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove("hidden", "error", "success");
+  el.classList.add(type === "success" ? "success" : "error");
+}
+
+function clearAdminLbFeedback() {
+  const el = document.getElementById("adm-lb-feedback");
+  if (!el) return;
+  el.textContent = "";
+  el.classList.add("hidden");
+  el.classList.remove("error", "success");
+}
+
+function formatDurationShort(totalSeconds) {
+  const secs = Math.max(0, Math.round(Number(totalSeconds) || 0));
+  if (!secs) return "-";
+  const mins = Math.floor(secs / 60);
+  const rem = secs % 60;
+  if (mins === 0) return `${rem} dtk`;
+  return rem === 0 ? `${mins} mnt` : `${mins} mnt ${rem} dtk`;
+}
+
+function getJenjangBadgeSlug(jenjang) {
+  const norm = normalizeClientText(jenjang);
+  if (norm === "sd") return "sd";
+  if (norm === "smp") return "smp";
+  if (norm === "slta") return "slta";
+  if (norm.includes("cpns") || norm.includes("kedinasan")) return "cpns";
+  return "other";
+}
+
+function syncAdminLeaderboardKpiActive(activeJenjang) {
+  const normActive = normalizeClientText(activeJenjang || "ALL");
+  document.querySelectorAll("#adm-lb-kpi-grid .adm-lb-kpi-card").forEach(card => {
+    const cardNorm = normalizeClientText(card.dataset.jenjang || "");
+    card.classList.toggle("active", normActive !== "all" && cardNorm === normActive);
+  });
+}
+
+function renderAdminLeaderboardKpi(summaryByJenjang) {
+  const s = summaryByJenjang || {};
+  const map = [
+    { key: "SD", countId: "adm-kpi-count-sd", statId: "adm-kpi-stat-sd" },
+    { key: "SMP", countId: "adm-kpi-count-smp", statId: "adm-kpi-stat-smp" },
+    { key: "SLTA", countId: "adm-kpi-count-slta", statId: "adm-kpi-stat-slta" },
+    { key: "CPNS & Kedinasan", countId: "adm-kpi-count-cpns", statId: "adm-kpi-stat-cpns" }
+  ];
+
+  map.forEach(item => {
+    const data = s[item.key] || { peserta: 0, avg_skor: 0, best_skor: 0 };
+    const countEl = document.getElementById(item.countId);
+    const statEl = document.getElementById(item.statId);
+    if (countEl) countEl.textContent = `${Number(data.peserta) || 0} peserta`;
+    if (statEl) statEl.textContent = `Rata-rata: ${Number(data.avg_skor) || 0} • Tertinggi: ${Number(data.best_skor) || 0}`;
+  });
+}
+
+function populateAdminLbSelect(selectId, allLabel, items, selectedValue) {
+  const el = document.getElementById(selectId);
+  if (!el) return "ALL";
+
+  const list = Array.isArray(items) ? items : [];
+  el.innerHTML = "";
+
+  const allOpt = document.createElement("option");
+  allOpt.value = "ALL";
+  allOpt.textContent = allLabel;
+  el.appendChild(allOpt);
+
+  list.forEach(val => {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = val;
+    el.appendChild(opt);
+  });
+
+  const normSelected = normalizeClientText(selectedValue);
+  if (!selectedValue || normSelected === "all") {
+    el.value = "ALL";
+    return "ALL";
+  }
+
+  const matched = list.find(item => normalizeClientText(item) === normSelected);
+  el.value = matched || "ALL";
+  return el.value;
+}
+
+function setAdminLeaderboardJenjang(jenjang) {
+  const jenjangEl = document.getElementById("adm-lb-jenjang");
+  if (!jenjangEl) return;
+
+  // Klik kartu yang sedang aktif akan mengembalikan filter ke Semua Tingkatan
+  const nextVal = normalizeClientText(jenjangEl.value) === normalizeClientText(jenjang)
+    ? "ALL"
+    : jenjang;
+
+  jenjangEl.value = nextVal;
+  syncAdminLeaderboardKpiActive(nextVal);
+  loadAdminLeaderboard(true);
+}
+
+function resetAdminLeaderboardFilters() {
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+  setVal("adm-lb-jenjang", "ALL");
+  setVal("adm-lb-period", "semua");
+  setVal("adm-lb-mapel", "ALL");
+  setVal("adm-lb-provinsi", "ALL");
+  setVal("adm-lb-kabupaten", "ALL");
+  setVal("adm-lb-search", "");
+
+  adminLbPrevJenjang = "ALL";
+  adminLbPrevProv = "ALL";
+  syncAdminLeaderboardKpiActive("ALL");
+  loadAdminLeaderboard(true);
+}
+
+function filterAdminLeaderboardLocal() {
+  const searchEl = document.getElementById("adm-lb-search");
+  const keyword = normalizeClientText(searchEl ? searchEl.value : "");
+  const filtered = keyword
+    ? adminLbRows.filter(r =>
+        normalizeClientText(r.nama).includes(keyword) ||
+        normalizeClientText(r.kota).includes(keyword) ||
+        normalizeClientText(r.kabupaten).includes(keyword) ||
+        normalizeClientText(r.provinsi).includes(keyword) ||
+        normalizeClientText(r.jenjang).includes(keyword)
+      )
+    : adminLbRows;
+
+  renderAdminLeaderboardList(filtered, Boolean(keyword));
+}
+
+function renderAdminLeaderboardList(rows, isLocalSearch = false) {
+  const listEl = document.getElementById("adm-lb-list");
+  const totalEl = document.getElementById("adm-lb-total");
+  if (!listEl) return;
+
+  if (totalEl) {
+    if (isLocalSearch) {
+      totalEl.textContent = `${rows.length} cocok dari ${adminLbTotalPeserta} peserta`;
+    } else if (adminLbTotalPeserta > adminLbRows.length) {
+      totalEl.textContent = `Top ${adminLbRows.length} dari ${adminLbTotalPeserta} peserta`;
+    } else {
+      totalEl.textContent = `${adminLbTotalPeserta} peserta`;
+    }
+  }
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    listEl.innerHTML = `<p class="muted adm-empty">${
+      isLocalSearch
+        ? "Tidak ada peserta yang cocok dengan kata kunci pencarian."
+        : "Belum ada hasil try out yang sesuai dengan filter ini."
+    }</p>`;
+    return;
+  }
+
+  listEl.innerHTML = rows.map(r => {
+    const pos = Number(r.rank) || 0;
+    let medalClass = "";
+    let medalText = pos || "-";
+    if (pos === 1) { medalClass = "top-1"; medalText = "🥇"; }
+    else if (pos === 2) { medalClass = "top-2"; medalText = "🥈"; }
+    else if (pos === 3) { medalClass = "top-3"; medalText = "🥉"; }
+
+    const locParts = [
+      r.kota && r.kota !== "-" ? r.kota : "",
+      r.kabupaten && r.kabupaten !== "-" ? r.kabupaten : "",
+      r.provinsi && r.provinsi !== "-" ? r.provinsi : ""
+    ].filter(Boolean);
+    const wilayahText = locParts.length ? locParts.join(" • ") : "Wilayah belum diisi";
+    const durasiText = formatDurationShort(r.avgDurasiDetik);
+    const pelanggaranNum = Number(r.totalPelanggaran) || 0;
+    const pelanggaranHtml = pelanggaranNum > 0
+      ? `<span class="adm-lb-warn">⚠️ ${pelanggaranNum}x pelanggaran</span>`
+      : `<span class="adm-lb-clean">✅ Bersih</span>`;
+    const jenjangSlug = getJenjangBadgeSlug(r.jenjang);
+
+    return `
+      <div class="adm-lb-row">
+        <div class="rank-medal ${medalClass}">${medalText}</div>
+        <div class="adm-lb-info">
+          <div class="adm-lb-name-line">
+            <strong>${escapeHtml(r.nama)}</strong>
+            <span class="adm-jenjang-pill jj-${jenjangSlug}">${escapeHtml(r.jenjang || "-")}</span>
+          </div>
+          <div class="adm-lb-meta">📍 ${escapeHtml(wilayahText)}</div>
+          <div class="adm-lb-meta">
+            Terbaik: <b>${Number(r.bestSkor) || 0}</b> •
+            Benar: <b>${Number(r.totalBenar) || 0}</b> •
+            ${Number(r.sesi) || 0} sesi •
+            ${escapeHtml(durasiText)} •
+            ${pelanggaranHtml}
+          </div>
+          ${r.lastTanggal ? `<div class="adm-lb-meta">Terakhir ujian: ${escapeHtml(r.lastTanggal)}</div>` : ""}
+        </div>
+        <div class="rank-score-box">
+          <strong>${Number(r.avgSkor) || 0}</strong>
+          <small>rata-rata</small>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function loadAdminLeaderboard(clearFeedback = false) {
+  if (clearFeedback) clearAdminLbFeedback();
+
+  const jenjangEl = document.getElementById("adm-lb-jenjang");
+  const periodEl = document.getElementById("adm-lb-period");
+  const mapelEl = document.getElementById("adm-lb-mapel");
+  const provEl = document.getElementById("adm-lb-provinsi");
+  const kabEl = document.getElementById("adm-lb-kabupaten");
+  const listEl = document.getElementById("adm-lb-list");
+  const refreshBtn = document.getElementById("btn-adm-refresh");
+  const resetBtn = document.getElementById("btn-adm-lb-reset");
+
+  let jenjang = jenjangEl ? jenjangEl.value : "ALL";
+  const period = periodEl ? periodEl.value : "semua";
+  let mapel = mapelEl ? mapelEl.value : "ALL";
+  let provinsi = provEl ? provEl.value : "ALL";
+  let kabupaten = kabEl ? kabEl.value : "ALL";
+
+  // Reset sub-filter dependen ketika induknya berubah
+  if (normalizeClientText(jenjang) !== normalizeClientText(adminLbPrevJenjang)) {
+    mapel = "ALL";
+    if (mapelEl) mapelEl.value = "ALL";
+  }
+  if (normalizeClientText(provinsi) !== normalizeClientText(adminLbPrevProv)) {
+    kabupaten = "ALL";
+    if (kabEl) kabEl.value = "ALL";
+  }
+  adminLbPrevJenjang = jenjang;
+  adminLbPrevProv = provinsi;
+  syncAdminLeaderboardKpiActive(jenjang);
+
+  if (!adminToken) {
+    showAdminLbFeedback(
+      `Sesi admin belum aktif. Silakan keluar lalu masuk kembali menggunakan ${ADMIN_EMAIL}.`,
+      "error"
+    );
+    if (listEl) listEl.innerHTML = `<p class="muted adm-empty">Diperlukan masuk ulang sebagai admin.</p>`;
+    return;
+  }
+
+  const reqSeq = ++adminLbRequestSeq;
+  if (listEl) listEl.innerHTML = `<p class="muted adm-empty">Memuat peringkat lintas tingkatan...</p>`;
+  if (refreshBtn) refreshBtn.disabled = true;
+  if (resetBtn) resetBtn.disabled = true;
+
+  try {
+    const res = await callGAS({
+      action: "adminGetLeaderboard",
+      adminToken,
+      jenjang,
+      period,
+      mapel,
+      provinsi,
+      kabupaten,
+      limit: 100
+    });
+
+    // Abaikan respons lama bila admin sudah mengganti filter lagi
+    if (reqSeq !== adminLbRequestSeq) return;
+
+    if (res.status !== "success") {
+      if (res.code === "UNAUTHORIZED") {
+        adminToken = "";
+        safeRemoveStorage("asahin_admin_token");
+        clearAdminPendingBadges();
+      }
+      showAdminLbFeedback(res.message || "Gagal memuat peringkat lintas tingkatan.", "error");
+      if (listEl) listEl.innerHTML = `<p class="muted adm-empty">${escapeHtml(res.message || "Data gagal dimuat.")}</p>`;
+      return;
+    }
+
+    const opts = res.filter_options || {};
+    populateAdminLbSelect("adm-lb-mapel", "Semua Mapel", opts.mapel, mapel);
+    populateAdminLbSelect("adm-lb-provinsi", "Semua Provinsi", opts.provinsi, provinsi);
+    populateAdminLbSelect("adm-lb-kabupaten", "Semua Kabupaten/Kota", opts.kabupaten, kabupaten);
+
+    renderAdminLeaderboardKpi(res.summary_by_jenjang);
+
+    adminLbRows = Array.isArray(res.leaderboard) ? res.leaderboard : [];
+    adminLbTotalPeserta = Number(res.total_peserta) || adminLbRows.length;
+    filterAdminLeaderboardLocal();
+  } catch (err) {
+    if (reqSeq !== adminLbRequestSeq) return;
+    console.error("Gagal memuat peringkat admin:", err);
+    showAdminLbFeedback(`Koneksi gagal: ${err.message || "Periksa koneksi internet Anda."}`, "error");
+    if (listEl) listEl.innerHTML = `<p class="muted adm-empty">Gagal terhubung ke server.</p>`;
+  } finally {
+    if (reqSeq === adminLbRequestSeq) {
+      if (refreshBtn) refreshBtn.disabled = false;
+      if (resetBtn) resetBtn.disabled = false;
+    }
   }
 }
 
