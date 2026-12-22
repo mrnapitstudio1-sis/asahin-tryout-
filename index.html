@@ -230,7 +230,12 @@
             <h3 id="rank-region-title">Peringkat Wilayah</h3>
             <small id="rank-user-location">📍 Lokasi belum diatur</small>
           </div>
-          <button class="btn-edit-loc" onclick="toggleRegionEditor()">✏️ Ubah Wilayah</button>
+          <div class="rank-banner-actions">
+            <button class="btn-edit-loc" onclick="toggleRegionEditor()">✏️ Ubah Wilayah</button>
+            <button type="button" id="btn-rank-admin-all" class="btn-edit-loc btn-welcome-admin hidden" onclick="openAdminLeaderboard()">
+              🏆 Semua Tingkatan
+            </button>
+          </div>
         </div>
 
         <div class="my-rank-strip">
@@ -478,55 +483,168 @@
     </div>
   </div>
 
-  <!-- MODAL PANEL ADMIN: PERSETUJUAN PENDAFTAR BARU -->
+  <!-- MODAL PANEL ADMIN: PERSETUJUAN PENDAFTAR & PERINGKAT SEMUA TINGKATAN -->
   <div id="admin-panel-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adm-modal-title" onclick="if(event.target === this) closeAdminPanel()">
     <div class="confirm-box admin-modal-box">
       <div class="admin-header">
         <div>
-          <h3 id="adm-modal-title">🛡️ Persetujuan Pengguna</h3>
-          <small class="muted">Centang pendaftar lalu tekan <strong>Setujui yang Dicentang</strong>.</small>
+          <h3 id="adm-modal-title">🛡️ Panel Admin</h3>
+          <small id="adm-modal-subtitle" class="muted">Centang pendaftar lalu tekan <strong>Setujui yang Dicentang</strong>.</small>
         </div>
         <div class="admin-header-actions">
-          <button type="button" id="btn-adm-refresh" class="btn-outline-sm" onclick="refreshAdminUsers()">↻ Muat Ulang</button>
+          <button type="button" id="btn-adm-refresh" class="btn-outline-sm" onclick="refreshAdminActiveTab()">↻ Muat Ulang</button>
           <button type="button" id="btn-adm-close" class="btn-outline-sm" onclick="closeAdminPanel()">Tutup</button>
         </div>
       </div>
 
-      <div class="admin-tabs" role="tablist">
-        <button type="button" class="adm-tab active" data-filter="PENDING" onclick="switchAdminFilter('PENDING')">
-          Menunggu <span id="adm-count-pending" class="tab-pill">0</span>
+      <!-- SWITCHER BAGIAN PANEL ADMIN -->
+      <div class="admin-section-switch" role="tablist" aria-label="Menu Panel Admin">
+        <button
+          type="button"
+          id="adm-sec-btn-users"
+          class="adm-sec-btn active"
+          role="tab"
+          aria-selected="true"
+          onclick="switchAdminSection('users')"
+        >
+          👥 Persetujuan User
+          <span id="adm-sec-badge-pending" class="tab-pill hidden">0</span>
         </button>
-        <button type="button" class="adm-tab" data-filter="APPROVED" onclick="switchAdminFilter('APPROVED')">
-          Aktif <span id="adm-count-approved" class="tab-pill">0</span>
-        </button>
-        <button type="button" class="adm-tab" data-filter="REJECTED" onclick="switchAdminFilter('REJECTED')">
-          Ditolak <span id="adm-count-rejected" class="tab-pill">0</span>
-        </button>
-        <button type="button" class="adm-tab" data-filter="ALL" onclick="switchAdminFilter('ALL')">
-          Semua <span id="adm-count-total" class="tab-pill">0</span>
+        <button
+          type="button"
+          id="adm-sec-btn-leaderboard"
+          class="adm-sec-btn"
+          role="tab"
+          aria-selected="false"
+          onclick="switchAdminSection('leaderboard')"
+        >
+          🏆 Peringkat Semua Tingkatan
         </button>
       </div>
 
-      <div id="adm-feedback" class="adm-feedback hidden" role="status" aria-live="polite"></div>
+      <!-- BAGIAN 1: PERSETUJUAN PENDAFTAR BARU -->
+      <div id="adm-section-users">
+        <div class="admin-tabs" role="tablist">
+          <button type="button" class="adm-tab active" data-filter="PENDING" onclick="switchAdminFilter('PENDING')">
+            Menunggu <span id="adm-count-pending" class="tab-pill">0</span>
+          </button>
+          <button type="button" class="adm-tab" data-filter="APPROVED" onclick="switchAdminFilter('APPROVED')">
+            Aktif <span id="adm-count-approved" class="tab-pill">0</span>
+          </button>
+          <button type="button" class="adm-tab" data-filter="REJECTED" onclick="switchAdminFilter('REJECTED')">
+            Ditolak <span id="adm-count-rejected" class="tab-pill">0</span>
+          </button>
+          <button type="button" class="adm-tab" data-filter="ALL" onclick="switchAdminFilter('ALL')">
+            Semua <span id="adm-count-total" class="tab-pill">0</span>
+          </button>
+        </div>
 
-      <div class="admin-toolbar">
-        <label class="adm-check-all-wrap">
-          <input type="checkbox" id="adm-check-all" onchange="toggleSelectAllAdminUsers(this.checked)" />
-          <span>Pilih semua</span>
-        </label>
-        <span id="adm-selected-count" class="adm-selected-count">0 dipilih</span>
-        <div class="adm-bulk-btns">
-          <button type="button" id="btn-adm-approve" class="btn-approve" disabled onclick="submitAdminBulkAction('APPROVED')">
-            Setujui yang Dicentang
-          </button>
-          <button type="button" id="btn-adm-reject" class="btn-reject" disabled onclick="submitAdminBulkAction('REJECTED')">
-            Tolak yang Dicentang
-          </button>
+        <div id="adm-feedback" class="adm-feedback hidden" role="status" aria-live="polite"></div>
+
+        <div class="admin-toolbar">
+          <label class="adm-check-all-wrap">
+            <input type="checkbox" id="adm-check-all" onchange="toggleSelectAllAdminUsers(this.checked)" />
+            <span>Pilih semua</span>
+          </label>
+          <span id="adm-selected-count" class="adm-selected-count">0 dipilih</span>
+          <div class="adm-bulk-btns">
+            <button type="button" id="btn-adm-approve" class="btn-approve" disabled onclick="submitAdminBulkAction('APPROVED')">
+              Setujui yang Dicentang
+            </button>
+            <button type="button" id="btn-adm-reject" class="btn-reject" disabled onclick="submitAdminBulkAction('REJECTED')">
+              Tolak yang Dicentang
+            </button>
+          </div>
+        </div>
+
+        <div id="adm-user-list" class="adm-user-list">
+          <p class="muted adm-empty">Memuat data pendaftar...</p>
         </div>
       </div>
 
-      <div id="adm-user-list" class="adm-user-list">
-        <p class="muted adm-empty">Memuat data pendaftar...</p>
+      <!-- BAGIAN 2: PERINGKAT LINTAS TINGKATAN (VIEW ONLY) -->
+      <div id="adm-section-leaderboard" class="hidden">
+        <!-- KARTU RINGKASAN KPI PER TINGKATAN (KLIK UNTUK FILTER) -->
+        <div id="adm-lb-kpi-grid" class="adm-lb-kpi-grid">
+          <button type="button" class="adm-lb-kpi-card" data-jenjang="SD" onclick="setAdminLeaderboardJenjang('SD')">
+            <span class="adm-lb-kpi-label">SD</span>
+            <strong id="adm-kpi-count-sd">0 peserta</strong>
+            <small id="adm-kpi-stat-sd">Rata-rata: 0 • Tertinggi: 0</small>
+          </button>
+          <button type="button" class="adm-lb-kpi-card" data-jenjang="SMP" onclick="setAdminLeaderboardJenjang('SMP')">
+            <span class="adm-lb-kpi-label">SMP</span>
+            <strong id="adm-kpi-count-smp">0 peserta</strong>
+            <small id="adm-kpi-stat-smp">Rata-rata: 0 • Tertinggi: 0</small>
+          </button>
+          <button type="button" class="adm-lb-kpi-card" data-jenjang="SLTA" onclick="setAdminLeaderboardJenjang('SLTA')">
+            <span class="adm-lb-kpi-label">SLTA / UTBK</span>
+            <strong id="adm-kpi-count-slta">0 peserta</strong>
+            <small id="adm-kpi-stat-slta">Rata-rata: 0 • Tertinggi: 0</small>
+          </button>
+          <button type="button" class="adm-lb-kpi-card" data-jenjang="CPNS & Kedinasan" onclick="setAdminLeaderboardJenjang('CPNS & Kedinasan')">
+            <span class="adm-lb-kpi-label">CPNS & Kedinasan</span>
+            <strong id="adm-kpi-count-cpns">0 peserta</strong>
+            <small id="adm-kpi-stat-cpns">Rata-rata: 0 • Tertinggi: 0</small>
+          </button>
+        </div>
+
+        <!-- FILTER PERINGKAT LINTAS TINGKATAN -->
+        <div class="adm-lb-filters">
+          <div class="form-group">
+            <label for="adm-lb-jenjang">Tingkatan</label>
+            <select id="adm-lb-jenjang" onchange="loadAdminLeaderboard()">
+              <option value="ALL">Semua Tingkatan</option>
+              <option value="SD">SD</option>
+              <option value="SMP">SMP</option>
+              <option value="SLTA">SLTA / UTBK</option>
+              <option value="CPNS & Kedinasan">CPNS & Kedinasan</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="adm-lb-period">Periode</label>
+            <select id="adm-lb-period" onchange="loadAdminLeaderboard()">
+              <option value="semua">Semua Waktu</option>
+              <option value="mingguan">7 Hari Terakhir</option>
+              <option value="harian">Hari Ini</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="adm-lb-mapel">Mapel / Subtes</label>
+            <select id="adm-lb-mapel" onchange="loadAdminLeaderboard()">
+              <option value="ALL">Semua Mapel</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="adm-lb-provinsi">Provinsi</label>
+            <select id="adm-lb-provinsi" onchange="loadAdminLeaderboard()">
+              <option value="ALL">Semua Provinsi</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="adm-lb-kabupaten">Kabupaten / Kota</label>
+            <select id="adm-lb-kabupaten" onchange="loadAdminLeaderboard()">
+              <option value="ALL">Semua Kabupaten/Kota</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="adm-lb-search">Cari Nama Peserta</label>
+            <input type="search" id="adm-lb-search" placeholder="Ketik nama..." oninput="filterAdminLeaderboardLocal()" />
+          </div>
+        </div>
+
+        <div id="adm-lb-feedback" class="adm-feedback hidden" role="status" aria-live="polite"></div>
+
+        <div class="adm-lb-meta-bar">
+          <span class="adm-readonly-pill">👁️ Mode Lihat Saja (View Only)</span>
+          <div class="adm-lb-meta-right">
+            <small id="adm-lb-total" class="muted">0 peserta</small>
+            <button type="button" id="btn-adm-lb-reset" class="btn-outline-sm" onclick="resetAdminLeaderboardFilters()">Reset Filter</button>
+          </div>
+        </div>
+
+        <div id="adm-lb-list" class="adm-lb-list">
+          <p class="muted adm-empty">Pilih tab ini untuk memuat peringkat semua tingkatan.</p>
+        </div>
       </div>
     </div>
   </div>
